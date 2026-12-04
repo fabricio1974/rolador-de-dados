@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#212121">
+<meta name="theme-color" content="#000000">
 <title>Ficha de Personagem</title>
 <link rel="icon" href="icone.svg">
-<link rel="stylesheet" href="ficha.css?v=10">
+<link rel="stylesheet" href="ficha.css?v=11">
+<link rel="stylesheet" href="tema.css?v=1">
 </head>
 <body>
 <!-- ===== BARRA DE CIMA: nome do personagem, pasta (trocar), lixeira e menu ⋮ ===== -->
@@ -31,6 +32,9 @@
   </nav>
 </div>
 
+<!-- Sub-abas do grupo atual (Resumo | Perícias, Ataques | Ações, Detalhes | Equipamento | Galeria) -->
+<nav class="segmento" id="segmento" aria-label="Partes desta aba"></nav>
+
 <!-- ===== PÁGINAS: arraste para o lado para passar de uma para outra ===== -->
 <main class="paginas" id="paginas">
   <section class="pagina" id="pg-principal" aria-label="Principal"></section>
@@ -39,9 +43,19 @@
   <section class="pagina" id="pg-acoes" aria-label="Ações"></section>
   <section class="pagina" id="pg-magias" aria-label="Magias"></section>
   <section class="pagina" id="pg-detalhes" aria-label="Detalhes"></section>
+  <section class="pagina" id="pg-equipamento" aria-label="Equipamento"></section>
   <section class="pagina" id="pg-galeria" aria-label="Galeria"></section>
 </main>
 <nav class="pontos" id="pontos" aria-label="Páginas"></nav>
+
+<!-- ===== BARRA DE BAIXO: as 4 abas e o d20 (abre o Rolador) ===== -->
+<nav class="abas" id="abas" aria-label="Abas">
+  <button type="button" data-grupo="ficha">Ficha</button>
+  <button type="button" data-grupo="combate">Combate</button>
+  <button type="button" class="d20" id="abrir-rolador" aria-label="Rolador de Dados">d20</button>
+  <button type="button" data-grupo="magias">Magias</button>
+  <button type="button" data-grupo="diario">Diário</button>
+</nav>
 
 <!-- Resultado da última rolagem (aparece embaixo) -->
 <div class="rolagem" id="rolagem" hidden aria-live="polite"></div>
@@ -62,18 +76,18 @@
 
 <!-- O parser de dados é o mesmo do Rolador (../js/logica.js) -->
 <script src="../js/logica.js?v=19"></script>
-<script src="regras.js?v=10"></script>
+<script src="regras.js?v=11"></script>
 <!-- Regras e opções do SRD 5.2.1 em português (classes, magias, armas...) -->
-<script src="dados5e.js?v=10"></script>
-<script src="app.js?v=10"></script>
-<script src="listas.js?v=10"></script>
-<script src="subir.js?v=10"></script>
-<script src="dialogos.js?v=10"></script>
-<script src="criador.js?v=10"></script>
-<script src="equipamento.js?v=10"></script>
-<script src="acoes.js?v=10"></script>
-<script src="mago.js?v=10"></script>
-<script src="galeria.js?v=10"></script>
-<script src="inicio.js?v=10"></script>
+<script src="dados5e.js?v=11"></script>
+<script src="app.js?v=11"></script>
+<script src="listas.js?v=11"></script>
+<script src="subir.js?v=11"></script>
+<script src="dialogos.js?v=11"></script>
+<script src="criador.js?v=11"></script>
+<script src="equipamento.js?v=11"></script>
+<script src="acoes.js?v=11"></script>
+<script src="mago.js?v=11"></script>
+<script src="galeria.js?v=11"></script>
+<script src="inicio.js?v=11"></script>
 </body>
 </html>

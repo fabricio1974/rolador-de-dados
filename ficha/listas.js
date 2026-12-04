@@ -365,7 +365,7 @@ const APELIDOS = {
   'inspiracao bardica': 'Inspiração de Bardo', 'wild shape': 'Forma Selvagem', 'font of magic': 'Fonte de Magia',
   'martial arts': 'Artes Marciais', 'favored enemy': 'Inimigo Favorito', 'pact magic': 'Magia de Pacto',
   'eldritch invocations': 'Invocações Místicas', 'frenzy': 'Frenesi', 'improved critical': 'Crítico Aprimorado',
-  'portent': 'Portento', 'trance': 'Transe', 'relentless endurance': 'Resistência Implacável', 'lay on hands': 'Cura pelas Mãos',
+  'portent': 'Presságios', 'trance': 'Transe', 'relentless endurance': 'Resistência Implacável', 'lay on hands': 'Cura pelas Mãos',
   'imposicao das maos': 'Cura pelas Mãos', 'maos curativas': 'Cura pelas Mãos', 'divine smite': 'Golpe do Paladino', 'paladins smite': 'Golpe do Paladino', 'golpe divino': 'Golpe do Paladino',
   'pontos de feiticaria': 'Fonte de Magia', 'magia gemea': 'Magia Duplicada', 'conjurador ritual': 'Conjurador Ritualista',
   'mestre de escudo': 'Mestre de Escudos', 'mestre em armas de haste': 'Mestre de Armas de Haste',

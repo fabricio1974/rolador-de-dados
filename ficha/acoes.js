@@ -1,6 +1,6 @@
 // Ficha de Personagem: página Ações — o que dá para fazer com Ação, Ação Bônus e Reação:
 // armas, magias preparadas (pelo tempo de conjuração), características, poções do inventário
-// e as ações que todo mundo tem (regras 2024). Também mostra o Portento do Adivinho.
+// e as ações que todo mundo tem (regras 2024). Também mostra os Presságios do Adivinho.
 'use strict';
 
 // Ações de todo mundo (resumo das regras 2024 do SRD 5.2.1).
@@ -47,14 +47,15 @@ function acaoDaCaracteristica(c) {
   return '';
 }
 
-const temPortento = () => p.caracteristicas.some(c => semAcento(c.nome) === 'portento');
-// Rola os d20 do Portento (3 com Portento Maior) e guarda na ficha.
+const ehPressagio = (nome) => ['portento', 'pressagios'].includes(semAcento(nome));
+const temPortento = () => p.caracteristicas.some(c => ehPressagio(c.nome));
+// Rola os d20 dos Presságios (3 com Presságios Maiores) e guarda na ficha.
 // Só rola e guarda os d20 (quem chama salva); devolve o texto com os valores.
 function gerarPortento() {
-  const n = p.caracteristicas.some(c => semAcento(c.nome) === 'portento maior') ? 3 : 2;
+  const n = p.caracteristicas.some(c => ['portento maior', 'pressagios maiores'].includes(semAcento(c.nome))) ? 3 : 2;
   // Cada d20 vale sozinho (não é soma nem tem Vantagem).
   p.portento = Array.from({ length: n }, () => ({ valor: rolarDadoCripto(20), usado: false }));
-  return `Portento: ${p.portento.map(v => v.valor).join(', ')}`;
+  return `Presságios: ${p.portento.map(v => v.valor).join(', ')}`;
 }
 function rolarPortento() {
   const texto = gerarPortento();
@@ -96,22 +97,23 @@ function desenharAcoes() {
     secoes.bonus.push(pilula(`Beber: ${it.nome}`, `×${it.qtd}`, () => beberPocao(i)));
   });
 
-  // Portento (Adivinho): os d20 guardados, toque para marcar como usado.
+  // Presságios (Adivinho): os d20 guardados, toque para marcar como usado.
   if (temPortento()) {
     const caixa = el('div', 'caixa-portento');
     const cab = el('div', 'portento-cab');
-    cab.append(el('b', '', 'Portento'));
-    const rolar = el('button', 'botao-android', p.portento.length ? 'Rolar de novo' : 'Rolar');
+    const tit = el('span', 'portento-tit');
+    tit.append(el('b', '', 'Presságios'), el('small', '', 'troca uma rolagem que você vê'));
+    const rolar = el('button', 'cab-botao', p.portento.length ? 'Rolar de novo' : 'Rolar');
     rolar.type = 'button';
     rolar.addEventListener('click', rolarPortento);
-    cab.append(rolar);
+    cab.append(tit, rolar);
     const valores = el('div', 'portento-valores');
     if (!p.portento.length) valores.append(el('span', 'portento-vazio', 'Role ao terminar um descanso longo.'));
     p.portento.forEach((v, k) => {
       const b = el('button', 'portento-valor' + (v.usado ? ' usado' : ''), String(v.valor));
       b.type = 'button';
-      b.setAttribute('aria-label', `Portento ${v.valor}${v.usado ? ' (usado)' : ''}`);
-      b.addEventListener('click', () => comDesfazer(v.usado ? `Portento ${v.valor} de volta` : `Portento ${v.valor} usado`, () => { p.portento[k].usado = !v.usado; }));
+      b.setAttribute('aria-label', `Presságio ${v.valor}${v.usado ? ' (usado)' : ''}`);
+      b.addEventListener('click', () => comDesfazer(v.usado ? `Presságio ${v.valor} de volta` : `Presságio ${v.valor} usado`, () => { p.portento[k].usado = !v.usado; }));
       valores.append(b);
     });
     caixa.append(cab, valores);
@@ -123,25 +125,13 @@ function desenharAcoes() {
   const mago = caixaDoMago();
   if (mago) pg.append(mago);
 
-  // Atalhos no topo: pula direto para Ação, Ação Bônus ou Reação (a lista de Ação pode ser longa).
-  const atalhos = el('div', 'atalhos-acao');
-  for (const [id, titulo] of [['acao', 'Ação'], ['bonus', 'Bônus'], ['reacao', 'Reação']]) {
-    const b = el('button', 'atalho-acao ' + id);
-    b.type = 'button';
-    b.append(titulo, el('small', '', String(secoes[id].length)));
-    b.addEventListener('click', () => { const alvo = pg.querySelector('.secao-acao.' + id); if (alvo) pg.scrollTo({ top: alvo.offsetTop - 6, behavior: 'smooth' }); });
-    atalhos.append(b);
-  }
-  pg.append(atalhos);
+  // Grupos recolhidos: Ação (aberto no começo), Ação Bônus, Reação e Sem ação.
   const secao = (id, titulo, itens, extras = null) => {
-    const cab = el('div', 'secao-acao ' + id);
-    cab.append(el('span', '', titulo));
-    pg.append(cab);
     const lista = el('div', 'lista-acoes');
     if (!itens.length && !extras) lista.append(el('p', 'acao-vazia', 'Nada por enquanto.'));
     lista.append(...itens);
     if (extras) lista.append(extras);
-    pg.append(lista);
+    pg.append(acordeao('acoes', id, [el('span', 'acord-marca ' + id), el('span', 'acord-nome', titulo), el('span', 'acord-info', String(itens.length + (extras ? extras.childElementCount : 0)))], lista, id === 'acao'));
   };
   const padrao = el('div', 'acoes-padrao');
   for (const [nome, regra] of ACOES_PADRAO) {

@@ -1,0 +1,314 @@
+/* Ficha de Personagem: visual "Preto e Branco" (escolhido na rodada de design).
+   Preto, branco e cinzas; dourado só nos números importantes e vermelho só na vida.
+   Fica por cima do ficha.css (que guarda o tamanho e o jeito das peças antigas). */
+@font-face { font-family: 'Manrope'; font-style: normal; font-weight: 400; font-display: swap; src: url(fontes/manrope-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Manrope'; font-style: normal; font-weight: 600; font-display: swap; src: url(fontes/manrope-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Manrope'; font-style: normal; font-weight: 700; font-display: swap; src: url(fontes/manrope-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Cormorant Ficha'; font-style: normal; font-weight: 600; font-display: swap; src: url(fontes/cormorant-garamond-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Cormorant Ficha'; font-style: normal; font-weight: 700; font-display: swap; src: url(fontes/cormorant-garamond-latin-700-normal.woff2) format('woff2'); }
+
+:root {
+  --fundo: #000; --sup: #0e0e0e; --sup2: #161616; --linha: #262626; --linha2: #353535;
+  --tx: #fff; --mu: #8c8c8c; --ouro: #b89b5e; --verm: #9e3b3b; --destaque: #1c1c1c;
+  --serif: 'Cormorant Ficha', 'Cormorant Garamond', Georgia, serif;
+  --altura-abas: calc(62px + var(--seg-baixo));
+  --petroleo: var(--ouro);
+}
+body { background: var(--fundo); color: var(--tx); font-family: Manrope, 'Roboto Ficha', system-ui, sans-serif; }
+input, textarea, select { accent-color: var(--ouro); }
+.num-serif, .portento-valor, .moeda input { font-family: var(--serif); font-weight: 700; line-height: 1; font-variant-numeric: lining-nums; font-feature-settings: 'lnum' 1; }
+.ouro, .num-serif.ouro { color: var(--ouro); }
+.tocavel:active { filter: brightness(1.35); }
+
+/* ---------- Barra de cima ---------- */
+.barra { background: var(--fundo); border-bottom: 1px solid var(--linha); height: calc(54px + var(--seg-topo)); }
+.barra h1 { font-family: var(--serif); font-weight: 700; font-size: 1.75rem; cursor: pointer; }
+.icone { color: var(--mu); }
+.menu { background: var(--sup2); color: var(--tx); border: 1px solid var(--linha2); border-radius: 14px; overflow: hidden; }
+.menu button:active { background: #222; }
+
+/* ---------- Sub-abas (Resumo | Perícias...) ---------- */
+.segmento { flex: none; display: flex; gap: 8px; padding: 10px 14px 4px; overflow-x: auto; scrollbar-width: none; }
+.segmento::-webkit-scrollbar { display: none; }
+.segmento button {
+  height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--linha2);
+  font-size: .85rem; white-space: nowrap; color: var(--tx); flex: none;
+}
+.segmento button.ativo { background: var(--tx); color: #000; border-color: var(--tx); font-weight: 700; }
+
+/* ---------- Páginas ---------- */
+.pagina { padding: 10px 14px calc(28px + var(--seg-baixo)); gap: 12px; }
+#pg-detalhes { padding-left: 14px; padding-right: 14px; }
+.pontos { display: none !important; }
+body.com-rolagem .pagina { padding-bottom: calc(var(--altura-rolagem, 160px) + 24px); }
+
+/* ---------- Abas de baixo e o d20 ---------- */
+.abas {
+  flex: none; position: relative; z-index: 6; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+  padding: 12px 4px calc(12px + var(--seg-baixo)); background: var(--fundo); border-top: 1px solid var(--linha);
+}
+.abas button { font-size: .78rem; color: var(--mu); padding: 8px 0; min-height: 38px; }
+.abas button.ativo { color: var(--ouro); font-weight: 700; }
+.abas .d20 {
+  justify-self: center; width: 58px; height: 58px; min-height: 0; margin-top: -34px; border-radius: 50%;
+  background: var(--fundo); border: 2px solid var(--ouro); color: var(--ouro); font-weight: 700; font-size: .9rem;
+}
+.abas .d20:active { background: #1a1a1a; }
+
+/* Rolagem e avisos ficam acima das abas */
+.rolagem { bottom: calc(var(--altura-abas) + 8px); background: var(--sup2); border: 1px solid var(--linha2); }
+.snackbar { bottom: calc(var(--altura-abas) + 10px); background: #1d1d1d; border: 1px solid var(--linha2); border-radius: 12px; }
+.snackbar button { color: var(--ouro); }
+.critico .total { color: #9fd99f; }
+
+/* ---------- Cartões ---------- */
+.cartao { background: var(--sup); border: 1px solid var(--linha); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; }
+.cartao-cab {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--linha);
+  font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--mu);
+}
+.cab-botao { color: var(--ouro); font-size: .78rem; letter-spacing: 0; text-transform: none; padding: 4px 2px 4px 10px; min-height: 32px; }
+.vazio { color: var(--mu); padding: 14px 4px; margin: 0; }
+.passiva { color: var(--mu); font-size: .78rem; text-align: center; margin: 2px 0 0; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+
+/* ---------- Resumo ---------- */
+.classe-pc { color: var(--ouro); font-size: .95rem; text-align: left; padding: 2px 0; }
+.heroi { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; padding: 4px 0; }
+.lado-heroi { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 0; min-width: 0; }
+.rot-p { font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; color: var(--mu); }
+.lado-heroi .num-serif { font-size: 2.6rem; max-width: 100%; }
+.anel-pv {
+  width: 148px; height: 148px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: conic-gradient(var(--verm) var(--pct, 100%), var(--linha) 0);
+}
+.anel-pv.baixo { background: conic-gradient(#c44 var(--pct, 100%), var(--linha) 0); }
+.anel-dentro {
+  width: 128px; height: 128px; border-radius: 50%; background: var(--fundo); border: 1px solid var(--ouro);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+}
+.anel-dentro .pv { font-size: 3rem; color: var(--ouro); }
+.de-max { font-size: .75rem; color: var(--mu); }
+.anel-dentro .temp { font-size: .7rem; color: #a9c1e6; font-weight: 700; }
+.linha-mini { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 18px; }
+.mini { font-size: .85rem; color: var(--mu); padding: 6px 2px; }
+.mini b { color: var(--tx); font-weight: 700; }
+.dica-anel { margin: -10px 0 0; text-align: center; font-size: .7rem; color: #5e5e5e; }
+.tabela-atr { padding: 2px 14px 6px; }
+.atr-cab, .atr-teste { display: grid; grid-template-columns: minmax(0, 1fr) 44px 50px; align-items: center; }
+.atr-cab { grid-template-columns: minmax(0, 1fr) 44px 50px 58px; padding: 6px 0; font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; color: var(--mu); text-align: right; }
+.linha-atr { display: grid; grid-template-columns: minmax(0, 1fr) 58px; align-items: center; border-top: 1px solid var(--linha); }
+.atr-teste { text-align: left; padding: 10px 0; font-size: .95rem; }
+.atr-valor { text-align: right; color: var(--mu); }
+.atr-mod { text-align: right; font-size: 1.35rem; }
+.atr-salv { text-align: right; padding: 10px 0; font-size: .95rem; color: var(--tx); }
+.atr-salv.prof { color: var(--ouro); }
+.atr-salv.prof::before { content: '● '; font-size: .7em; vertical-align: 1px; }
+.linha-atr.destaque { background: var(--destaque); margin: 0 -14px; padding: 0 14px; }
+.linha-atr.destaque .atr-mod { color: var(--ouro); }
+
+/* ---------- Abas recolhidas (acordeão) ---------- */
+.acord-cab { display: flex; align-items: center; gap: 10px; width: 100%; padding: 13px 14px; text-align: left; min-height: 52px; }
+.acordeao.aberto > .acord-cab { border-bottom: 1px solid var(--linha); }
+.acord-mod { font-size: 1.35rem; width: 2.1rem; flex: none; }
+.acord-nome { flex: 1; min-width: 0; font-weight: 600; font-size: .98rem; }
+.acord-info { color: var(--mu); font-size: .78rem; white-space: nowrap; }
+.seta { color: var(--mu); font-size: 1.3rem; line-height: 1; width: 14px; text-align: center; transition: transform .18s; }
+.acordeao.aberto .seta { transform: rotate(90deg); }
+.acord-corpo { padding: 0 14px; }
+.acord-marca { display: none; }
+.lista-linhas { display: flex; flex-direction: column; }
+.linha-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 0; border-bottom: 1px solid var(--linha); text-align: left; min-height: 46px; }
+.lista-linhas > .linha-item:last-child { border-bottom: 0; }
+.linha-item .nome { flex: 1; min-width: 0; font-size: .95rem; }
+.linha-item .num-serif { font-size: 1.35rem; }
+.linha-item.apagada .nome, .linha-item.apagada .num-serif { color: var(--mu); }
+.linha-item.nova { color: var(--mu); justify-content: center; font-size: .88rem; }
+.pdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--ouro); flex: none; }
+.pdot.prof { background: var(--ouro); }
+.pdot.espec { background: var(--ouro); box-shadow: 0 0 0 2px var(--sup), 0 0 0 3px var(--ouro); }
+.passiva .pdot.espec { box-shadow: 0 0 0 2px var(--fundo), 0 0 0 3px var(--ouro); }
+
+/* ---------- Combate: fichas e tabela de armas ---------- */
+.fichas { display: flex; flex-wrap: wrap; gap: 8px; }
+.ficha-chip { height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--linha2); display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; max-width: 100%; }
+.ficha-chip .encaixar { color: var(--mu); }
+.ficha-chip b { font-weight: 700; }
+.ficha-chip.ouro b { color: var(--ouro); }
+.ficha-chip.esgotado { opacity: .5; }
+.tabela-armas { padding: 0 6px 0 14px; }
+.arma-cab { display: grid; grid-template-columns: minmax(0, 1fr) 52px 92px 30px; padding: 8px 0; font-size: .62rem; letter-spacing: .1em; text-transform: uppercase; color: var(--mu); }
+.arma-cab span:nth-child(n+2) { text-align: right; }
+.linha-arma { display: grid; grid-template-columns: minmax(0, 1fr) 30px; align-items: center; border-top: 1px solid var(--linha); }
+.arma-toque { display: grid; grid-template-columns: minmax(0, 1fr) 52px 92px; align-items: center; padding: 10px 0; text-align: left; min-height: 52px; }
+.arma-nome { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.arma-nome b { font-weight: 600; font-size: .98rem; }
+.arma-nome small { color: var(--mu); font-size: .72rem; }
+.arma-toque .num-serif { text-align: right; font-size: 1.5rem; }
+.arma-dano { text-align: right; font-size: .9rem; }
+.tirar-x { color: var(--mu); font-size: 1.25rem; height: 44px; }
+.botao-tracejado { height: 44px; border-radius: 999px; border: 1px dashed var(--linha2); color: var(--mu); font-size: .9rem; }
+
+/* ---------- Ações ---------- */
+.caixa-portento { background: var(--sup); border: 1px solid var(--ouro); border-radius: 18px; padding: 12px 14px; margin: 0; color: var(--tx); }
+.portento-tit { display: flex; flex-direction: column; gap: 2px; }
+.portento-cab b { font-size: 1rem; }
+.portento-tit small { color: var(--mu); font-size: .75rem; }
+.portento-valores { justify-content: flex-start; gap: 8px; margin-top: 10px; }
+.portento-valor {
+  width: 46px; height: 46px; border-radius: 12px; border: 1px solid var(--ouro); background: none;
+  color: var(--ouro); font-family: var(--serif); font-weight: 700; font-size: 1.5rem; box-shadow: none;
+}
+.portento-valor.usado { background: none; color: #555; border-color: #3a3a3a; border-style: dashed; }
+.portento-vazio { color: var(--mu); font-size: .85rem; }
+.caixa-mago { background: var(--sup); border: 1px solid var(--linha); border-radius: 18px; margin: 0; padding: 10px 14px; color: var(--tx); }
+.caixa-mago .portento-cab small, .linha-mago small, .rituais-mago small { color: var(--mu); }
+.linha-mago { border-top-color: var(--linha); }
+.linha-mago.ativo small { color: var(--ouro); }
+.rituais-mago { border-top-color: var(--linha); }
+.caixa-mago .chip-acao { background: none; color: var(--tx); border: 1px solid var(--linha2); }
+.lista-acoes { margin: 0; padding: 10px 0 14px; gap: 6px; }
+.pilula-acao { background: var(--sup2); border: 1px solid var(--linha); border-radius: 14px; color: var(--tx); padding: 9px 12px; text-align: left; align-items: flex-start; }
+.pilula-acao .acao-nome { font-size: .95rem; font-weight: 600; }
+.pilula-acao small { color: var(--mu); font-size: .74rem; }
+.acoes-padrao { justify-content: flex-start; gap: 6px; margin: 4px 0 0; }
+.chip-acao { border: 1px solid var(--linha2); border-radius: 999px; padding: 7px 12px; color: var(--tx); background: none; font-size: .82rem; }
+.acao-vazia { color: var(--mu); }
+.faixa-efeitos { padding: 0; }
+.efeito-ativo { background: var(--sup2); border-color: var(--ouro); color: var(--tx); }
+.efeito-ativo b { color: var(--mu); }
+
+/* ---------- Magias ---------- */
+.conta-magias { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .8rem; color: var(--mu); background: none; padding: 0; margin: 0; border: 0; justify-content: flex-start; }
+.conta-magias b { color: var(--tx); }
+.conta-magias .passou b { color: #e07a7a; }
+.lista-espacos { padding: 4px 14px 8px; }
+.linha-espaco { display: grid; grid-template-columns: 70px minmax(0, 1fr) 44px; align-items: center; width: 100%; padding: 9px 0; min-height: 40px; }
+.esp-nivel { font-size: .82rem; color: var(--mu); text-align: left; }
+.bolas { display: flex; flex-wrap: wrap; gap: 7px; }
+.bola { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid var(--ouro); }
+.bola.cheia { background: var(--ouro); }
+.esp-conta { text-align: right; font-size: .82rem; color: var(--mu); }
+.linha-espaco.acabou .bola { border-color: #444; }
+.estrela-magia { color: var(--ouro); }
+
+/* ---------- Diário: Detalhes ---------- */
+.lista-kv { padding: 0 14px; }
+.linha-kv { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--linha); min-height: 46px; }
+.lista-kv > .linha-kv:first-child { border-top: 0; }
+.kv-rot { flex: none; width: 7.4em; color: var(--mu); font-size: .85rem; }
+.linha-kv input, .linha-kv .valor-texto {
+  flex: 1; min-width: 0; background: none; border: 0; color: var(--tx); font-size: .95rem; text-align: right; padding: 12px 0;
+}
+.linha-kv .valor-texto { text-align: right; }
+.linha-kv input:focus { outline: none; box-shadow: inset 0 -1px 0 var(--ouro); }
+.linha-kv .escolher { flex: none; width: 32px; height: 36px; color: var(--ouro); font-size: 1rem; }
+.cartao-campo textarea, .acord-corpo textarea {
+  display: block; width: 100%; background: none; border: 0; color: #e2e2e2; font-size: .95rem; line-height: 1.5;
+  padding: 10px 14px; resize: none; field-sizing: content; min-height: 2.6em;
+}
+.acord-corpo textarea { padding: 10px 0 14px; }
+.cartao-campo textarea:focus, .acord-corpo textarea:focus { outline: none; }
+#det-caracteristicas > h3 { display: none; }
+.carac-lista { display: flex; flex-direction: column; padding-bottom: 10px; }
+.carac-lista .carac { background: none; border: 0; border-bottom: 1px solid var(--linha); border-radius: 0; padding: 10px 0; text-align: left; color: var(--tx); display: flex; flex-direction: column; align-items: flex-start; }
+.carac-lista .carac b { font-size: .95rem; font-weight: 600; }
+.carac-lista .carac small, .vazio-carac { color: var(--mu); }
+#det-caracteristicas .botoes { margin-top: 10px; }
+#det-caracteristicas .botao { background: none; border: 1px solid var(--linha2); color: var(--tx); border-radius: 999px; }
+
+/* ---------- Diário: Equipamento ---------- */
+.moedas-nova { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.moeda { display: flex; flex-direction: column; align-items: center; padding: 8px 2px 4px; background: var(--sup); border: 1px solid var(--linha); border-radius: 14px; }
+.moeda span { font-size: .62rem; letter-spacing: .1em; color: var(--mu); }
+.moeda input { width: 100%; background: none; border: 0; color: var(--tx); text-align: center; font-family: var(--serif); font-weight: 700; font-size: 1.5rem; padding: 2px 0; }
+.moeda.ouro input { color: var(--ouro); }
+.moeda input:focus { outline: none; }
+.cartao-texto { background: var(--sup); border: 1px solid var(--linha); border-radius: 18px; padding: 10px 14px; color: var(--tx); }
+.cartao-texto h3 { text-align: left; font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--mu); font-weight: 400; margin: 0 0 8px; }
+.cartao-texto input, .cartao-texto textarea { color: var(--tx); border-bottom-color: var(--linha2); }
+.aba-equip { border: 1px solid var(--linha2); background: none; color: var(--tx); border-radius: 999px; }
+.aba-equip.ativa { background: var(--tx); color: #000; border-color: var(--tx); }
+.item-equip { background: none; border: 0; border-bottom: 1px solid var(--linha); border-radius: 0; color: var(--tx); }
+.item-equip .abrir-item small, .equip-info, .notas-equip span { color: var(--mu); }
+.item-equip .marcas { color: var(--ouro); }
+.qtd-equip button { background: var(--sup2); color: var(--tx); border: 1px solid var(--linha2); }
+.qtd-equip button:active { background: #222; }
+.equip-rodape .botao { background: none; border: 1px solid var(--linha2); color: var(--tx); border-radius: 999px; }
+.equip-vazio { color: var(--mu); }
+.mini-item { border-color: var(--linha2); background: #111; }
+
+/* ---------- Diário: Galeria (2 colunas com legenda) ---------- */
+.albuns { padding: 0 0 2px; }
+.chip-album { font-size: .85rem; background: none; border: 1px solid var(--linha2); color: var(--tx); border-radius: 999px; }
+.chip-album.ativo { background: var(--tx); color: #000; border-color: var(--tx); }
+.chip-album.novo { border-style: dashed; color: var(--mu); }
+.botao-texto-claro { color: var(--mu); }
+.galeria { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.foto { border: 1px solid var(--linha); border-radius: 14px; background: var(--sup); position: relative; }
+.foto.nova { border: 1px dashed var(--linha2); color: var(--mu); }
+.foto.marcada { border: 2px solid var(--ouro); }
+.foto.marcada .marca-foto { background: var(--ouro); color: #000; }
+.legenda-foto { background: linear-gradient(transparent, rgba(0,0,0,.85)); color: #ddd; }
+.selo-item { background: rgba(0,0,0,.75); border: 1px solid var(--linha2); }
+.barra-selecao { background: var(--sup2); border: 1px solid var(--linha2); bottom: calc(var(--altura-abas) + 8px); }
+.barra-selecao button { background: #222; }
+
+/* ---------- Folhas e diálogos no escuro ---------- */
+.folha, .dialogo { background: #111; color: var(--tx); border: 1px solid var(--linha); }
+.folha header .icone { color: var(--mu); }
+.campo { color: var(--mu); }
+.campo input, .campo select, .campo textarea, .busca, .dialogo textarea.notas-item { background: #000; color: var(--tx); border: 1px solid var(--linha2); }
+.campo input:focus, .campo select:focus, .campo textarea:focus { outline-color: var(--ouro); }
+.marcar, .radio, .marcar-android, .campo-sub span, .linha-aumento, .dialogo-linha { color: var(--tx); }
+.escolha { border-color: var(--linha2); }
+.escolha button + button { border-left-color: var(--linha2); }
+.escolha button.ativo { background: var(--tx); color: #000; }
+.botao { background: #222; color: var(--tx); }
+.botao.principal { background: var(--tx); color: #000; }
+.botao.perigo { color: #e07a7a; }
+.botao.ruim { background: var(--verm); color: #fff; }
+.botao.bom { background: #3e6a4a; color: #fff; }
+.dica, .dialogo-dica, .item-lista small, .item-escolha small, .item-dialogo small, .radio small, .talento small, .ficha-magia .escola, .rot-it { color: var(--mu); }
+.erro { color: #e07a7a; }
+.item-lista, .talento, .linha-classe { background: var(--sup2); border-color: var(--linha2); color: var(--tx); }
+.item-lista.atual { border-color: var(--ouro); }
+.notas-magia, .ficha-magia .texto, .talento p, .ajuda p, .novidade p { color: #d6d6d6; }
+.dialogo-botoes { border-top-color: var(--linha); }
+.dialogo-botoes button { color: var(--tx); }
+.dialogo-botoes button + button { border-left-color: var(--linha); }
+.dialogo-botoes button:active, .botao-texto-android:active { background: #1e1e1e; }
+.botao-texto-android { color: var(--ouro); }
+.chip, .chip-select { background: none; border-color: var(--linha2); color: var(--tx); }
+.chip.ativo { background: var(--tx); color: #000; border-color: var(--tx); }
+.item-escolha .marca, .grupo-lista { color: var(--ouro); }
+.item-escolha { color: var(--tx); }
+input.sublinhado { color: var(--tx); border-bottom-color: #555; }
+input.sublinhado:focus { border-bottom-color: var(--ouro); }
+.pv-visor, .valor-azul, .pv-colunas b { color: var(--ouro); }
+.pv-visor small { color: var(--mu); }
+.botao-android { background: #222; color: var(--tx); border: 1px solid var(--linha2); box-shadow: none; }
+.linha-personagem { border-bottom-color: var(--linha); }
+.novidade { border-top-color: var(--linha); }
+.dialogo input[type="checkbox"], .folha input[type="checkbox"], .dialogo input[type="radio"] { border-color: #777; }
+.dialogo input[type="checkbox"]:checked, .folha input[type="checkbox"]:checked { background: var(--ouro); border-color: var(--ouro); }
+.dialogo input[type="checkbox"]:checked::after, .folha input[type="checkbox"]:checked::after { border-color: #000; }
+.dialogo input[type="radio"]:checked { border-color: var(--ouro); background: radial-gradient(var(--ouro) 0 5px, transparent 5.5px); }
+.dialogo input[type="checkbox"]:disabled, .dialogo input[type="checkbox"]:checked:disabled { border-color: #444; background: #333; }
+.dialogo select, .linha-criador select {
+  color: var(--tx);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6z' fill='%23aaa'/%3E%3C/svg%3E");
+}
+.dialogo select option, .campo select option { background: #111; color: var(--tx); }
+.linha-aumento b.subiu, .linha-dv { color: var(--ouro); }
+
+@media (max-width: 360px) {
+  .anel-pv { width: 128px; height: 128px; }
+  .anel-dentro { width: 110px; height: 110px; }
+  .anel-dentro .pv { font-size: 2.5rem; }
+  .lado-heroi .num-serif { font-size: 2.2rem; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .abas { padding-top: 6px; padding-bottom: calc(6px + var(--seg-baixo)); }
+  .abas .d20 { width: 46px; height: 46px; margin-top: -18px; }
+  .segmento { padding-top: 6px; }
+}

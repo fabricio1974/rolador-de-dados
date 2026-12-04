@@ -522,7 +522,9 @@ function limparPersonagem(x) {
     equipamentos: Array.isArray(x.equipamentos) ? x.equipamentos.slice(0, 500).map(limparItem) : [],
     // Características ganhas (classe, espécie, antecedente, talentos), cada uma com sua descrição.
     caracteristicas: Array.isArray(x.caracteristicas) ? x.caracteristicas.filter(c => c && typeof c === 'object').slice(0, 300).map(c => ({
-      nome: texto(c.nome, 80) || 'Característica', origem: texto(c.origem, 60), descricao: texto(c.descricao, 6000),
+      // "Portento" (nome antigo) agora se chama "Presságios".
+      nome: ({ Portento: 'Presságios', 'Portento Maior': 'Presságios Maiores' })[texto(c.nome, 80)] || texto(c.nome, 80) || 'Característica',
+      origem: texto(c.origem, 60), descricao: texto(c.descricao, 6000).replace(/\bno Portento\b/g, 'nos Presságios'),
     })) : [],
   };
 }

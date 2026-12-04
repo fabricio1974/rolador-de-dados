@@ -1,7 +1,7 @@
 // Ficha de Personagem: magias novas ao criar e ao subir de nível (todas as classes que conjuram)
 // e as regras do Mago 2024 — grimório, Recuperação Arcana, Memorizar Magia, Erudito, Maestria em
 // Magia, Magias Assinatura — e do Adivinho (Sábio da Adivinhação, Adivinhação Especialista,
-// O Terceiro Olho). O Portento fica em acoes.js.
+// O Terceiro Olho). Os Presságios ficam em acoes.js.
 'use strict';
 
 const nivelNaClasse = (id) => p.classes.filter(c => c.id === id).reduce((s, c) => s + c.nivel, 0);

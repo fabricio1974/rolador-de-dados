@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '3';
+const VERSAO_FICHA = '4';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -189,6 +189,7 @@ function irParaPagina(i, animar = true) {
   if (typeof desenharBarraSelecao === 'function') desenharBarraSelecao();
   posicionarPaginas(animar);
   marcarPonto();
+  marcarAbas();
   gravar(CHAVE_PAGINA, paginaIdx);
 }
 let pontosTimer = null;
@@ -205,6 +206,54 @@ PAGINAS.forEach((pg, i) => {
   b.addEventListener('click', () => irParaPagina(i));
   $('pontos').append(b);
 });
+
+// ---------- 4b. Abas de baixo (Ficha, Combate, Magias, Diário) e sub-abas ----------
+const GRUPOS = [
+  ['ficha', [['pg-principal', 'Resumo'], ['pg-pericias', 'Perícias']]],
+  ['combate', [['pg-ataques', 'Ataques'], ['pg-acoes', 'Ações']]],
+  ['magias', [['pg-magias', 'Magias']]],
+  ['diario', [['pg-detalhes', 'Detalhes'], ['pg-equipamento', 'Equipamento'], ['pg-galeria', 'Galeria']]],
+];
+const idxDe = (id) => PAGINAS.indexOf($(id));
+const grupoDaPagina = (i) => GRUPOS.find(([, ps]) => ps.some(([id]) => idxDe(id) === i));
+const ultimaDoGrupo = {};
+let grupoDesenhado = '';
+function marcarAbas() {
+  const g = grupoDaPagina(paginaIdx);
+  if (!g) return;
+  ultimaDoGrupo[g[0]] = paginaIdx;
+  for (const b of $('abas').querySelectorAll('[data-grupo]')) {
+    const ativo = b.dataset.grupo === g[0];
+    b.classList.toggle('ativo', ativo);
+    if (ativo) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
+  const seg = $('segmento');
+  if (grupoDesenhado !== g[0]) {
+    grupoDesenhado = g[0];
+    seg.replaceChildren(...g[1].map(([id, nome]) => {
+      const b = el('button', '', nome);
+      b.type = 'button';
+      b.dataset.pagina = id;
+      b.addEventListener('click', () => irParaPagina(idxDe(id), Math.abs(distanciaPagina(idxDe(id))) <= 1));
+      return b;
+    }));
+    seg.hidden = g[1].length < 2;
+  }
+  for (const b of seg.children) b.classList.toggle('ativo', idxDe(b.dataset.pagina) === paginaIdx);
+}
+for (const b of $('abas').querySelectorAll('[data-grupo]')) {
+  b.addEventListener('click', () => {
+    const g = GRUPOS.find(([n]) => n === b.dataset.grupo);
+    const alvo = ultimaDoGrupo[g[0]] !== undefined ? ultimaDoGrupo[g[0]] : idxDe(g[1][0][0]);
+    if (alvo === paginaIdx) { PAGINAS[alvo].scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    irParaPagina(alvo, Math.abs(distanciaPagina(alvo)) <= 1);
+  });
+}
+$('abrir-rolador').addEventListener('click', () => irParaApp('../index.html'));
+// Tocar no nome (barra de cima) troca o nome.
+$('titulo').setAttribute('role', 'button');
+$('titulo').tabIndex = 0;
+$('titulo').addEventListener('click', () => editarNome());
 
 let gesto = null;   // { id, x, y, t, modo: null | 'h' | 'v' }
 paginas.addEventListener('pointerdown', (ev) => {
@@ -534,13 +583,17 @@ const DESENHOS = [
   () => {
     // Detalhes é refeita sempre, menos enquanto alguém digita nela (para não perder o cursor).
     const pg = $('pg-detalhes');
-    const digitando = pg.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
-    if (detalhesTudo || !pg.childElementCount || !digitando) desenharDetalhes();
+    if (detalhesTudo || !pg.childElementCount || !digitandoEm(pg)) desenharDetalhes();
     else { $('det-classe').textContent = classeENivel(); desenharCaracteristicas(); }
+  },
+  () => {
+    const pg = $('pg-equipamento');
+    if (detalhesTudo || !pg.childElementCount || !digitandoEm(pg)) desenharEquipamento();
     detalhesTudo = false;
   },
   () => desenharGaleria(),   // Galeria: só quando "suja" (foto nova, item ligado...), ver galeria.js
 ];
+const digitandoEm = (pg) => pg.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
 function desenhar(tudo = false) {
   $('titulo').textContent = p.nome;
   document.title = p.nome + ' · Ficha';
@@ -636,136 +689,172 @@ function caixaNumero(classe, rotulo, numero, aoTocar, aoSegurar) {
   return botao(classe, [el('span', 'rot encaixar', rotulo), el('span', 'num-grande encaixar' + (n.length > 3 ? ' longo' : ''), n)], aoTocar, aoSegurar);
 }
 
+// ---------- Peças do visual (cartões, abas recolhidas) ----------
+// Cartão com título em letras pequenas (e, opcional, algo do lado direito do título).
+function cartao(titulo, direita = null, classe = '') {
+  const c = el('div', 'cartao' + (classe ? ' ' + classe : ''));
+  if (titulo !== null) {
+    const h = el('div', 'cartao-cab');
+    h.append(el('span', '', titulo));
+    if (direita) h.append(direita);
+    c.append(h);
+  }
+  return c;
+}
+// Abas recolhidas (perícias, ações, magias, detalhes): o que fica aberto é lembrado.
+const CHAVE_ABERTOS = 'ficha.abertos';
+const abertos = (() => { const v = ler(CHAVE_ABERTOS, {}); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; })();
+const estaAberto = (grupo, id, padrao) => (Array.isArray(abertos[grupo]) ? abertos[grupo].includes(id) : padrao);
+function marcarAberto(grupo, id, aberto, todos) {
+  // Primeira vez que mexe no grupo: guarda o estado de todas (as que estavam abertas pelo padrão também).
+  const lista = Array.isArray(abertos[grupo]) ? abertos[grupo] : todos.filter(([k, pad]) => pad).map(([k]) => k);
+  abertos[grupo] = aberto ? [...new Set([...lista, id])] : lista.filter(x => x !== id);
+  gravar(CHAVE_ABERTOS, abertos);
+}
+// cabecalho: nós do título; corpo: o que aparece aberto. Tocar no título abre/fecha.
+const padroesAcordeao = {};
+function acordeao(grupo, id, cabecalho, corpo, padrao = false, aoSegurar = null) {
+  (padroesAcordeao[grupo] = padroesAcordeao[grupo] || new Map()).set(id, padrao);
+  const aberto = estaAberto(grupo, id, padrao);
+  const c = el('div', 'cartao acordeao' + (aberto ? ' aberto' : ''));
+  const caixa = el('div', 'acord-corpo');
+  caixa.append(corpo);
+  caixa.hidden = !aberto;
+  const cab = botao('acord-cab', [...cabecalho, el('span', 'seta', '›')], () => {
+    const a = caixa.hidden;
+    caixa.hidden = !a;
+    c.classList.toggle('aberto', a);
+    cab.setAttribute('aria-expanded', String(a));
+    marcarAberto(grupo, id, a, [...padroesAcordeao[grupo]]);
+    if (a) {
+      encaixarTextos(c.closest('.pagina') || undefined);
+      if (!CSS.supports('field-sizing', 'content')) caixa.querySelectorAll('textarea').forEach(t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; });
+    }
+  }, aoSegurar);
+  cab.setAttribute('aria-expanded', String(aberto));
+  c.append(cab, caixa);
+  return c;
+}
+const ordemAtributos = ['for', 'des', 'con', 'int', 'sab', 'car'];
+
 function desenharPrincipal() {
   const pg = $('pg-principal');
   pg.replaceChildren();
-  const linha = el('div', 'linha');
-  linha.append(
-    botao('pilula-nome', [el('span', 'encaixar', p.nome)], editarNome),
-    botao('pilula-nome classe', [el('span', 'encaixar', classeENivel())], () => editarClasse()),
-  );
-  pg.append(linha);
+  pg.append(botao('classe-pc', [el('span', 'encaixar', classeENivel())], () => editarClasse(), () => editarClasse()));
   const faixaP = faixaEfeitos();
   if (faixaP) pg.append(faixaP);
 
-  const trio = el('div', 'trio');
-  const ini = iniciativa(p);
-  trio.append(caixaNumero('caixa-verde', 'Iniciativa', semMais(ini), rolarIniciativa, editarIniciativa));
-  // PV em preto; azul só quando há PV temporários (que aparecem embaixo, "+5 temp.").
-  const pv = botao('caixa-pv' + (p.pvTemp ? ' com-temp' : ''),
-    [el('span', 'rot', 'PV'), el('span', 'num-grande', String(p.pv))], folhaPV, folhaPV);
-  if (p.pvTemp) pv.append(el('span', 'temp', `+${p.pvTemp} temp.`));
-  trio.append(pv);
-  const desl = caixaNumero('caixa-verde', 'Desloc.', metros(deslocamentoDe(p)), editarDeslocamento, editarDeslocamento);
-  desl.querySelector('.num-grande').append(el('small', 'unidade', 'm'));
-  trio.append(desl);
-  pg.append(trio);
+  // CA | anel de PV | Iniciativa
+  const heroi = el('div', 'heroi');
+  const lado = (rot, num, tocar, segurar) => botao('lado-heroi', [el('span', 'rot-p', rot), el('span', 'num-serif encaixar', String(num))], tocar, segurar);
+  const pct = Math.max(0, Math.min(1, p.pv / Math.max(1, p.pvMax)));
+  const dentro = el('span', 'anel-dentro');
+  dentro.append(el('span', 'rot-p', 'PV'), el('span', 'num-serif pv', String(p.pv)), el('span', 'de-max', `de ${p.pvMax}`));
+  if (p.pvTemp) dentro.append(el('span', 'temp', `+${p.pvTemp} temp.`));
+  const anel = botao('anel-pv' + (pct <= 0.25 ? ' baixo' : '') + (p.pvTemp ? ' com-temp' : ''), [dentro], folhaPV, folhaPV);
+  anel.style.setProperty('--pct', (pct * 100).toFixed(1) + '%');
+  anel.setAttribute('aria-label', `Pontos de Vida ${p.pv} de ${p.pvMax}`);
+  heroi.append(lado('CA', classeArmaduraDe(p), editarCA, editarCA), anel,
+    lado('Iniciativa', comSinal(iniciativa(p)), rolarIniciativa, editarIniciativa));
+  pg.append(heroi);
 
-  const azul = el('div', 'grupo-azul');
-  const textoDV = textoDadosDeVida(p);
-  const dv = botao('', [el('span', 'rot encaixar', 'Dados de Vida'), el('span', 'num-grande encaixar', textoDV)],
-    dialogoDadosVida, dialogoDadosVida);
-  if (dadosDeVidaRestantes(p) < p.nivel) dv.append(el('small', '', `de ${p.nivel}`));
-  azul.append(
-    dv,
-    caixaNumero('', 'CA', classeArmaduraDe(p), editarCA, editarCA),
-    caixaNumero('', 'Proficiência', comSinal(profDe(p)), folhaProficiencia, folhaProficiencia),
-  );
-  pg.append(azul);
+  const mini = el('div', 'linha-mini');
+  const item = (rot, val, tocar) => botao('mini', [el('span', '', rot + ' '), el('b', '', val)], tocar, tocar);
+  const dv = textoDadosDeVida(p) + (dadosDeVidaRestantes(p) < p.nivel ? ` de ${p.nivel}` : '');
+  mini.append(item('Desl.', metros(deslocamentoDe(p)) + ' m', editarDeslocamento),
+    item('Prof.', comSinal(profDe(p)), folhaProficiencia), item('Dados de Vida', dv, dialogoDadosVida));
+  pg.append(mini, el('p', 'dica-anel', 'Toque no anel para curar ou tirar dano'));
 
-  // Atributos em duas colunas: Força, Destreza, Constituição | Inteligência, Sabedoria, Carisma.
-  const verde = el('div', 'grupo-verde');
-  for (const id of ['for', 'int', 'des', 'sab', 'con', 'car']) verde.append(cartaoAtributo(id));
-  pg.append(verde);
+  // Atributos: valor, modificador e salvaguarda (● = proficiente). Tocar rola o teste.
+  const tab = cartao('Atributos');
+  const corpo = el('div', 'tabela-atr');
+  const cab = el('div', 'atr-cab');
+  cab.append(el('span', '', ''), el('span', '', 'valor'), el('span', '', 'mod'), el('span', '', 'salv'));
+  corpo.append(cab);
+  for (const id of ordemAtributos) {
+    const nome = NOME_ATRIBUTO[id];
+    const teste = () => rolarExpr(`Teste de ${nome}`, '1d20' + comSinal(modDe(p, id)), editarAtributos);
+    const salv = () => rolarExpr(`Salvaguarda de ${nome}`, '1d20' + comSinal(salvaguarda(p, id)), editarAtributos);
+    const linha = el('div', 'linha-atr' + (id === p.atributoDestaque ? ' destaque' : ''));
+    const b = botao('atr-teste', [el('span', 'atr-nome encaixar', nome), el('span', 'atr-valor', String(p.atributos[id])), el('span', 'atr-mod num-serif', comSinal(modDe(p, id)))], teste, editarAtributos);
+    b.setAttribute('aria-label', `Teste de ${nome}`);
+    const sv = botao('atr-salv' + (p.salvaguardas[id] ? ' prof' : ''), [comSinal(salvaguarda(p, id))], salv, editarAtributos);
+    sv.setAttribute('aria-label', `Salvaguarda de ${nome}`);
+    linha.append(b, sv);
+    corpo.append(linha);
+  }
+  tab.append(corpo);
+  pg.append(tab);
 }
 
-function cartaoAtributo(id) {
-  const card = el('div', 'atributo');
-  const nome = NOME_ATRIBUTO[id];
-  const teste = () => rolarExpr(`Teste de ${nome}`, '1d20' + comSinal(modDe(p, id)), editarAtributos);
-  const salv = () => rolarExpr(`Salvaguarda de ${nome}`, '1d20' + comSinal(salvaguarda(p, id)), editarAtributos);
-  const editar = editarAtributos;
-  const titulo = tocavel(el('h3', 'encaixar', nome), teste, editar);
-  const col = (rot, valor, classe = '') => {
-    const c = el('span', classe);
-    c.append(el('div', 'rot-it', rot), el('div', 'valor', valor));
-    return c;
-  };
-  const valor = botao('', [col('Valor', String(p.atributos[id]))], teste, editar);
-  const mod = botao('', [col('Mod.', comSinal(modDe(p, id)))], teste, editar);
-  const sv = botao('salv' + (p.salvaguardas[id] ? ' prof' : ''), [col('Salv.', comSinal(salvaguarda(p, id)))], salv, editar);
-  sv.setAttribute('aria-label', `Salvaguarda de ${nome}`);
-  card.append(titulo, valor, mod, sv);
-  return card;
-}
 
 function desenharPericias() {
   const pg = $('pg-pericias');
   pg.replaceChildren();
-  const colunas = el('div', 'colunas');
-  for (const lista of COLUNAS_PERICIAS) {
-    const coluna = el('div', 'coluna');
-    for (const atr of lista) {
-      const cartao = el('div', 'cartao-pericias');
-      const h = el('h3');
-      h.append(el('span', '', NOME_ATRIBUTO[atr]), el('span', '', comSinal(modDe(p, atr))));
-      tocavel(h, () => rolarExpr(`Teste de ${NOME_ATRIBUTO[atr]}`, '1d20' + comSinal(modDe(p, atr)), editarAtributos),
-        editarAtributos);
-      cartao.append(h);
-      for (const s of PERICIAS.filter(x => x.atr === atr)) {
-        const nivel = p.pericias[s.id] || 0;
-        const valor = pericia(p, s.id);
-        cartao.append(botao('pericia' + (nivel === 1 ? ' prof' : nivel === 2 ? ' espec' : ''),
-          [el('span', 'encaixar', s.nome), el('span', '', semMais(valor))],
-          () => rolarExpr(s.nome, '1d20' + comSinal(pericia(p, s.id)), () => editarPericia(s.id)),
-          () => editarPericia(s.id)));
-      }
-      coluna.append(cartao);
+  for (const atr of ordemAtributos) {
+    const lista = PERICIAS.filter(x => x.atr === atr);
+    if (!lista.length) continue;
+    const nProf = lista.filter(s => p.pericias[s.id]).length;
+    const corpo = el('div', 'lista-linhas');
+    for (const s of lista) {
+      const nivel = p.pericias[s.id] || 0;
+      corpo.append(botao('linha-item' + (nivel ? '' : ' apagada'),
+        [el('span', 'pdot' + (nivel === 2 ? ' espec' : nivel === 1 ? ' prof' : '')), el('span', 'nome encaixar', s.nome), el('span', 'num-serif' + (nivel === 2 ? ' ouro' : ''), comSinal(pericia(p, s.id)))],
+        () => rolarExpr(s.nome, '1d20' + comSinal(pericia(p, s.id)), () => editarPericia(s.id)),
+        () => editarPericia(s.id)));
     }
-    colunas.append(coluna);
+    pg.append(acordeao('pericias', atr,
+      [el('span', 'acord-mod num-serif', comSinal(modDe(p, atr))), el('span', 'acord-nome', NOME_ATRIBUTO[atr]), el('span', 'acord-info', `${lista.length}${nProf ? ' · ' + nProf + ' prof.' : ''}`)],
+      corpo, false, editarAtributos));
   }
-  pg.append(colunas, el('p', 'passiva', `Percepção passiva ${percepcaoPassiva(p)}`));
+  const leg = el('p', 'passiva');
+  leg.append(el('span', 'pdot prof'), 'proficiente  ', el('span', 'pdot espec'), 'especialista · ', `Percepção passiva ${percepcaoPassiva(p)}`);
+  pg.append(leg);
 }
 
 function desenharAtaques() {
   const pg = $('pg-ataques');
   pg.replaceChildren();
-  const caixas = el('div', 'caixas-amarelas');
+  // Fichas de cima: proficiência, atributo de destaque, recurso (e ataque mágico, se tiver magias).
+  const fichas = el('div', 'fichas');
+  const ficha = (rot, val, tocar, segurar, classe = '') => botao('ficha-chip' + (classe ? ' ' + classe : ''), [el('span', 'encaixar', rot), el('b', '', String(val))], tocar, segurar);
   const dest = p.atributoDestaque;
   const rec = p.recursos[p.recursoDestaque];
-  const textoRec = rec ? textoRecurso(rec) : '+';
-  const caixaRec = botao('caixa-amarela' + (rec && rec.gastavel && !restanteRecurso(rec) ? ' esgotado' : ''),
-    [el('span', 'rot encaixar', rec ? rec.texto : 'Recurso'), el('span', 'num-grande encaixar', textoRec)],
-    () => (rec ? usarRecurso(p.recursoDestaque) : editarDestaque()), editarDestaque);
-  caixas.append(
-    caixaNumero('caixa-amarela', 'Proficiência', comSinal(profDe(p)), folhaProficiencia, folhaProficiencia),
-    caixaNumero('caixa-amarela', NOME_ATRIBUTO[dest], comSinal(modDe(p, dest)),
-      () => rolarExpr(`Teste de ${NOME_ATRIBUTO[dest]}`, '1d20' + comSinal(modDe(p, dest)), editarDestaque), editarDestaque),
-    caixaRec,
-  );
-  pg.append(caixas);
+  if (p.magias.length) fichas.append(ficha('Ataque mágico', comSinal(ataqueMagia(p)), () => rolarExpr('Ataque Mágico', '1d20' + comSinal(ataqueMagia(p)), editarConjuracao), editarConjuracao, 'ouro'),
+    ficha('CD', cdMagia(p), editarConjuracao, editarConjuracao, 'ouro'));
+  fichas.append(ficha('Prof.', comSinal(profDe(p)), folhaProficiencia, folhaProficiencia),
+    ficha(NOME_ATRIBUTO[dest], comSinal(modDe(p, dest)), () => rolarExpr(`Teste de ${NOME_ATRIBUTO[dest]}`, '1d20' + comSinal(modDe(p, dest)), editarDestaque), editarDestaque),
+    ficha(rec ? rec.texto : 'Recurso', rec ? textoRecurso(rec) : '+', () => (rec ? usarRecurso(p.recursoDestaque) : editarDestaque()), editarDestaque,
+      rec && rec.gastavel && !restanteRecurso(rec) ? 'esgotado' : ''));
+  pg.append(fichas);
 
-  if (!p.ataques.length) pg.append(el('p', 'vazio', 'Nenhuma arma ainda.'));
+  const tab = cartao('Armas', el('span', '', String(p.ataques.length)));
+  const corpo = el('div', 'tabela-armas');
+  if (!p.ataques.length) corpo.append(el('p', 'vazio', 'Nenhuma arma ainda.'));
+  else {
+    const cab = el('div', 'arma-cab');
+    cab.append(el('span', '', 'arma'), el('span', '', 'acerto'), el('span', '', 'dano'));
+    corpo.append(cab);
+  }
   p.ataques.forEach((a, i) => {
-    const linha = el('div', 'arma');
-    const atacar = () => rolarAtaque(i);
-    const editar = () => editarArma(i);
-    const topo = botao('arma-topo', [el('span', 'encaixar', a.nome), el('span', 'encaixar', a.alcance || '—'), el('span', 'encaixar', a.tipo || '—')], atacar, editar);
-    const baixo = botao('arma-baixo', [el('span', '', comSinal(bonusAtaque(p, a))), el('span', '', exprDano(p, a))], atacar, editar);
-    const tirar = el('button', 'tirar');
+    const linha = el('div', 'linha-arma');
+    const nome = el('span', 'arma-nome');
+    nome.append(el('b', 'encaixar', a.nome), el('small', 'encaixar', [a.alcance, a.tipo].filter(Boolean).join(' · ') || '—'));
+    const b = botao('arma-toque', [nome, el('span', 'num-serif ouro', comSinal(bonusAtaque(p, a))), el('span', 'arma-dano encaixar', exprDano(p, a))], () => rolarAtaque(i), () => editarArma(i));
+    b.setAttribute('aria-label', `Atacar com ${a.nome}`);
+    const tirar = el('button', 'tirar-x', '×');
     tirar.type = 'button';
     tirar.setAttribute('aria-label', `Tirar ${a.nome}`);
-    tirar.classList.add('letra');
-    tirar.textContent = 'X';
-    // O X fica do lado do dano (que rola): pergunta antes de tirar, para não apagar sem querer.
+    // Pergunta antes de tirar, para não apagar sem querer.
     tirar.addEventListener('click', async () => {
       const sim = await dialogo(`Tirar ${a.nome}?`, null, [{ texto: 'Cancelar', valor: false }, { texto: 'Tirar', valor: true }]);
       if (sim) comDesfazer(`${a.nome} tirada`, () => p.ataques.splice(i, 1));
     });
-    linha.append(topo, baixo, tirar);
-    pg.append(linha);
+    linha.append(b, tirar);
+    corpo.append(linha);
   });
-  pg.append(botao('botao-novo', ['Nova'], escolherArma));
+  tab.append(corpo);
+  pg.append(tab, botao('botao-tracejado', ['+ Nova arma'], escolherArma), el('p', 'passiva', 'Toque na arma para rolar ataque e dano · segure para editar'));
 }
 
 // Tocar no recurso: gasta um (e rola o dado dele, se tiver); fixo só rola.
@@ -791,50 +880,65 @@ function rolarAtaque(i) {
 function desenharMagias() {
   const pg = $('pg-magias');
   pg.replaceChildren();
-  const caixas = el('div', 'caixas-roxas');
-  caixas.append(
-    caixaNumero('caixa-roxa', 'Nv. Conj.', p.conjuracao.nivel, editarConjuracao, editarConjuracao),
-    caixaNumero('caixa-roxa', 'Ataque', comSinal(ataqueMagia(p)),
-      () => rolarExpr('Ataque Mágico', '1d20' + comSinal(ataqueMagia(p)), editarConjuracao), editarConjuracao),
-    caixaNumero('caixa-roxa', 'CD', cdMagia(p), editarConjuracao, editarConjuracao),
+  const fichas = el('div', 'fichas');
+  const ficha = (rot, val, tocar, segurar, classe = '') => botao('ficha-chip' + (classe ? ' ' + classe : ''), [el('span', 'encaixar', rot), el('b', '', String(val))], tocar, segurar);
+  fichas.append(
+    ficha('CD', cdMagia(p), editarConjuracao, editarConjuracao, 'ouro'),
+    ficha('Ataque', comSinal(ataqueMagia(p)), () => rolarExpr('Ataque Mágico', '1d20' + comSinal(ataqueMagia(p)), editarConjuracao), editarConjuracao, 'ouro'),
+    ficha('Nv. Conj.', p.conjuracao.nivel, editarConjuracao, editarConjuracao),
   );
-  pg.append(caixas);
+  pg.append(fichas);
   const faixaM = faixaEfeitos();
   if (faixaM) pg.append(faixaM);
   const info = infoMagias();
   if (info.truquesMax || info.preparadasMax) {
     const conta = el('div', 'conta-magias');
-    const parte = (rot, atual, max) => { const s = el('span', atual > max ? 'passou' : ''); s.append(rot + ' ', el('b', '', `${atual} / ${max}`)); return s; };
+    const parte = (rot, atual, max) => { const s = el('span', atual > max ? 'passou' : ''); s.append(rot + ' ', el('b', '', `${atual}/${max}`)); return s; };
     if (info.truquesMax) conta.append(parte('Truques', info.truques, info.truquesMax));
     if (info.preparadasMax) conta.append(parte('Preparadas', info.preparadas, info.preparadasMax));
-    if (nivelNaClasse('mago')) conta.append(el('span', 'grimorio', `Grimório: ${info.grimorio}`));
+    if (nivelNaClasse('mago')) conta.append(el('span', '', `Grimório ${info.grimorio}`));
     pg.append(conta);
   }
 
+  // Espaços: uma bolinha por espaço (cheia = disponível). Tocar gasta um; segurar edita.
+  const mais = el('button', 'cab-botao', '+ Espaços');
+  mais.type = 'button';
+  mais.addEventListener('click', folhaEspacos);
+  const esp = cartao('Espaços', mais);
+  const corpoEsp = el('div', 'lista-espacos');
+  for (let n = 1; n <= 9; n++) {
+    const e = p.espacos[n];
+    if (!e || !e.max) continue;
+    const resta = e.max - e.usados;
+    const bolas = el('span', 'bolas');
+    for (let k = 0; k < e.max; k++) bolas.append(el('span', 'bola' + (k < resta ? ' cheia' : '')));
+    const b = botao('linha-espaco' + (resta ? '' : ' acabou'), [el('span', 'esp-nivel', `${n}º nível`), bolas, el('span', 'esp-conta', `${resta}/${e.max}`)], () => gastarEspaco(n), () => editarNivelMagia(n));
+    b.setAttribute('aria-label', `Gastar espaço de ${ORDINAIS[n]} (restam ${resta} de ${e.max})`);
+    corpoEsp.append(b);
+  }
+  if (!corpoEsp.childElementCount) corpoEsp.append(el('p', 'vazio', 'Sem espaços de magia.'));
+  esp.append(corpoEsp);
+  pg.append(esp);
+
   for (let n = 0; n <= 9; n++) {
     const doNivel = p.magias.map((m, i) => [m, i]).filter(([m]) => m.nivel === n);
-    const esp = p.espacos[n];
-    if (n > 0 && !esp && !doNivel.length) continue;
-    const cab = el('div', 'nivel-magia');
-    cab.append(botao('', [el('span', 'encaixar', ORDINAIS[n])], () => editarNivelMagia(n), () => editarNivelMagia(n)));
-    if (esp) {
-      const resta = esp.max - esp.usados;
-      cab.append(botao('espacos' + (resta ? '' : ' acabou'), [`${resta} / ${esp.max}`], () => gastarEspaco(n), () => editarNivelMagia(n)));
-    }
-    pg.append(cab);
-    const lista = el('div', 'lista-magias');
+    const e = p.espacos[n];
+    if (n > 0 && !e && !doNivel.length) continue;
+    const corpo = el('div', 'lista-linhas');
     for (const [m, i] of doNivel) {
-      const filhos = [el('span', 'encaixar', m.nome)];
+      const prep = m.preparada || m.especial || n === 0;
+      const filhos = [el('span', 'pdot' + (prep ? ' prof' : '')), el('span', 'nome encaixar', m.nome)];
       if (m.especial) filhos.push(el('span', 'estrela-magia' + (m.livreUsada ? ' usada' : ''), '★'));
-      const b = botao('magia' + (m.preparada || m.especial ? '' : ' nao-preparada'), filhos, () => folhaMagia(i), () => editarMagia(i));
-      lista.append(b);
+      corpo.append(botao('linha-item' + (prep ? '' : ' apagada'), filhos, () => folhaMagia(i), () => editarMagia(i)));
     }
-    const nova = botao('magia nova', ['+'], () => escolherMagia(n));
+    const nova = botao('linha-item nova', ['+ Nova magia'], () => escolherMagia(n));
     nova.setAttribute('aria-label', `Nova magia (${ORDINAIS[n]})`);
-    lista.append(nova);
-    pg.append(lista);
+    corpo.append(nova);
+    const prepN = doNivel.filter(([m]) => m.preparada || m.especial).length;
+    pg.append(acordeao('magias', 'n' + n,
+      [el('span', 'acord-nome', ORDINAIS[n]), el('span', 'acord-info', n === 0 ? String(doNivel.length) : `${prepN}/${doNivel.length} prep.`)],
+      corpo, n <= 1, () => editarNivelMagia(n)));
   }
-  pg.append(botao('botao-nivel', ['+ Espaços de magia'], folhaEspacos));
 }
 
 function gastarEspaco(n) {
@@ -843,71 +947,92 @@ function gastarEspaco(n) {
   comDesfazer(`Espaço de ${ORDINAIS[n]} gasto (restam ${esp.max - esp.usados - 1})`, () => { esp.usados += 1; });
 }
 
+// Campos de texto que salvam sozinhos (Detalhes e Equipamento).
+const crescerTexto = CSS.supports('field-sizing', 'content') ? () => {} : (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
+function campoTextoDe(id) {
+  const t = areaTexto(p.textos[id]);
+  t.rows = 1;
+  t.addEventListener('input', () => { p.textos[id] = t.value; crescerTexto(t); salvarDepois(); });
+  return t;
+}
+function ajustarTextos(pg) {
+  if (CSS.supports('field-sizing', 'content')) return;
+  const tas = [...pg.querySelectorAll('textarea')];
+  tas.forEach(t => { t.style.height = 'auto'; });
+  const alturas = tas.map(t => t.scrollHeight);
+  tas.forEach((t, k) => { t.style.height = alturas[k] + 'px'; });
+}
+
 function desenharDetalhes() {
   const pg = $('pg-detalhes');
   const rolagemAntes = pg.scrollTop;
   pg.replaceChildren();
-  const cartao = (titulo, conteudo, escolher = null) => {
-    const c = el('div', 'cartao-texto');
-    const h = el('h3', '', titulo);
-    // "▾" abre a lista do SRD (espécies, antecedentes); dá para escrever à mão também.
-    if (escolher) { const b = el('button', 'escolher', '▾'); b.type = 'button'; b.setAttribute('aria-label', 'Escolher ' + titulo); b.addEventListener('click', escolher); h.append(b); }
-    // Leitor de tela: o campo leva o nome do cartão.
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(conteudo.tagName) && !conteudo.getAttribute('aria-label')) conteudo.setAttribute('aria-label', titulo);
-    c.append(h, conteudo);
-    return c;
-  };
-  const campoLinha = (chave, tipo = 'text') => {
+  const campoLinha = (chave, rotulo, tipo = 'text') => {
     const i = entrada(p[chave], tipo);
     if (tipo === 'number') i.inputMode = 'numeric';
+    i.setAttribute('aria-label', rotulo);
     i.addEventListener('input', () => {
       p[chave] = tipo === 'number' ? Math.max(0, numeroDe(i)) : i.value.slice(0, 60);
       salvarDepois();
     });
     return i;
   };
-  // Caixas de texto que crescem com o que se escreve: o CSS faz isso (field-sizing: content);
-  // em WebViews antigas, o JS mede (todas juntas, numa leitura só).
-  const crescer = CSS.supports('field-sizing', 'content') ? () => {} : (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; };
-  const campoTexto = (id) => {
-    const t = areaTexto(p.textos[id]);
-    t.rows = 1;
-    t.addEventListener('input', () => { p.textos[id] = t.value; crescer(t); salvarDepois(); });
-    return t;
+  // Linha "rótulo | valor" do cartão Quem é; "▾" abre a lista do SRD (dá para escrever à mão também).
+  const linha = (rotulo, conteudo, escolher = null) => {
+    const l = el('div', 'linha-kv');
+    l.append(el('span', 'kv-rot', rotulo), conteudo);
+    if (escolher) { const b = el('button', 'escolher', '▾'); b.type = 'button'; b.setAttribute('aria-label', 'Escolher ' + rotulo); b.addEventListener('click', escolher); l.append(b); }
+    return l;
   };
-
+  const quem = cartao('Quem é');
+  const corpo = el('div', 'lista-kv');
   const classe = botao('valor-texto', [classeENivel()], () => editarClasse());
   classe.id = 'det-classe';
-  pg.append(cartao('Classe', classe));
-  const dois1 = el('div', 'dois');
-  dois1.append(cartao('Espécie', campoLinha('raca'), escolherEspecie), cartao('Antecedente', campoLinha('antecedente'), escolherAntecedente));
-  const dois2 = el('div', 'dois');
-  dois2.append(cartao('Alinhamento', campoLinha('alinhamento')), cartao('Experiência', campoLinha('xp', 'number')));
-  pg.append(dois1, dois2);
-  const carac = el('div', 'cartao-texto');
+  corpo.append(linha('Classe', classe), linha('Espécie', campoLinha('raca', 'Espécie'), escolherEspecie),
+    linha('Antecedente', campoLinha('antecedente', 'Antecedente'), escolherAntecedente),
+    linha('Alinhamento', campoLinha('alinhamento', 'Alinhamento')), linha('Experiência', campoLinha('xp', 'Experiência', 'number')));
+  quem.append(corpo);
+  pg.append(quem);
+
+  const idiomas = cartao('Idiomas', null, 'cartao-campo');
+  const ti = campoTextoDe('idiomas');
+  ti.setAttribute('aria-label', 'Idiomas');
+  idiomas.append(ti);
+  pg.append(idiomas);
+
+  const carac = el('div', 'carac-lista');
   carac.id = 'det-caracteristicas';
-  pg.append(carac);
+  pg.append(acordeao('detalhes', 'carac', [el('span', 'acord-nome', 'Características e Talentos'), el('span', 'acord-info', String(p.caracteristicas.length))], carac, true));
   desenharCaracteristicas();
-  for (const t of TEXTOS) {
-    // Equipamento: inventário em abas (Armas, Mágicos, Consumíveis...) em vez de um texto só.
-    if (t.id === 'equipamento') { pg.append(cartaoEquipamento(campoTexto)); continue; }
-    pg.append(cartao(t.id === 'caracteristicas' ? 'Outras Características' : t.nome, campoTexto(t.id)));
+  const textos = [...TEXTOS.filter(t => t.id !== 'equipamento' && t.id !== 'idiomas'), ...TEXTOS_FINAIS];
+  for (const t of textos) {
+    const nome = t.id === 'caracteristicas' ? 'Outras Características' : t.nome;
+    const ta = campoTextoDe(t.id);
+    ta.setAttribute('aria-label', nome);
+    const resumo = (p.textos[t.id] || '').trim();
+    pg.append(acordeao('detalhes', t.id, [el('span', 'acord-nome', nome), el('span', 'acord-info', resumo ? '' : 'vazio')], ta, t.id === 'notas'));
   }
-  const moedas = el('div', 'moedas');
-  for (const m of MOEDAS) {
-    const i = entrada(p.moedas[m.id], 'number', { inputMode: 'numeric', min: 0 });
-    i.addEventListener('input', () => { p.moedas[m.id] = Math.max(0, numeroDe(i)); salvarDepois(); });
-    moedas.append(cartao(m.nome, i));
-  }
-  pg.append(moedas);
-  for (const t of TEXTOS_FINAIS) pg.append(cartao(t.nome, campoTexto(t.id)));
-  if (!CSS.supports('field-sizing', 'content')) {
-    const tas = [...pg.querySelectorAll('textarea')];
-    tas.forEach(t => { t.style.height = 'auto'; });
-    const alturas = tas.map(t => t.scrollHeight);
-    tas.forEach((t, k) => { t.style.height = alturas[k] + 'px'; });
-  }
+  ajustarTextos(pg);
   if (rolagemAntes) pg.scrollTop = rolagemAntes;   // a página não pula para outro lugar depois de editar
+}
+
+// Equipamento: moedas em cima e o inventário em abas (Armas, Mágicos, Consumíveis...).
+function desenharEquipamento() {
+  const pg = $('pg-equipamento');
+  const rolagemAntes = pg.scrollTop;
+  pg.replaceChildren();
+  const moedas = el('div', 'moedas-nova');
+  for (const m of MOEDAS) {
+    const c = el('label', 'moeda' + (m.id === 'po' ? ' ouro' : ''));
+    const i = entrada(p.moedas[m.id], 'number', { inputMode: 'numeric', min: 0 });
+    i.setAttribute('aria-label', m.nome);
+    i.addEventListener('input', () => { p.moedas[m.id] = Math.max(0, numeroDe(i)); salvarDepois(); });
+    c.append(el('span', '', m.nome), i);
+    moedas.append(c);
+  }
+  pg.append(moedas, cartaoEquipamento(campoTextoDe));
+  ajustarTextos(pg);
+  if (rolagemAntes) pg.scrollTop = rolagemAntes;
 }
 
 // ---------- 9. Edição (folhas) ----------
@@ -1186,7 +1311,7 @@ function folhaDescanso() {
           });
         })),
         botaoFolha('Descanso longo', 'principal', () => fecharFolha(() => {
-          // Um aviso só (com Desfazer), já com os d20 do Portento do Adivinho.
+          // Um aviso só (com Desfazer), já com os d20 dos Presságios do Adivinho.
           let msg = 'Descanso longo: tudo recuperado';
           comDesfazer(() => msg, () => {
             Object.assign(p, descansoLongo(p));
@@ -1251,7 +1376,7 @@ function folhaAjuda() {
     secao('Personagem novo', 'Na pasta → Novo Personagem → Usar o Criador de Personagem: nome, espécie (e linhagem), classe e antecedente; valores de atributo (Personalizado, Padrão 15/14/13/12/10/8, Compra de Pontos 27 ou Rolar 4d6); bônus do antecedente; perícias da classe; PV do primeiro nível.');
     secao('Editar segurando', 'Segure Iniciativa (proficiência, metade, atributo extra), Deslocamento (andar, voo, natação, escavação, escalada), CA (armadura, escudo, tipo, atributo adicional, Selecionar Armadura), um atributo (todos os valores, proficiências e bônus de salvaguarda), uma perícia (proficiência, dobrada, bônus), Dados de Vida e o Ataque Mágico/CD (bônus extras, tipo de espaços).');
     secao('Ações', 'A página Ações junta o que dá para fazer com Ação, Ação Bônus e Reação: armas (toque rola), magias preparadas pelo tempo de conjuração, características, poções do inventário (beber é Ação Bônus e já cura) e as ações de todo mundo (toque para ler a regra). Os atalhos no topo pulam para cada parte.');
-    secao('Adivinho', 'Mago da escola de Adivinhação (resumo do Livro do Jogador 2024): escolha no nível 3 ou escreva a subclasse no editor de classes. O Portento rola 2d20 (3 no nível 14) a cada descanso longo; na página Ações, toque num valor para marcar como usado. Sábio da Adivinhação pede as magias grátis ao subir de nível; Adivinhação Especialista oferece recuperar um espaço menor ao lançar uma magia de Adivinhação com espaço de 2º+; O Terceiro Olho fica na caixa do Mago em Ações.');
+    secao('Adivinho', 'Mago da escola de Adivinhação (resumo do Livro do Jogador 2024): escolha no nível 3 ou escreva a subclasse no editor de classes. Os Presságios rolam 2d20 (3 no nível 14) a cada descanso longo; na página Ações, toque num valor para marcar como usado. Sábio da Adivinhação pede as magias grátis ao subir de nível; Adivinhação Especialista oferece recuperar um espaço menor ao lançar uma magia de Adivinhação com espaço de 2º+; O Terceiro Olho fica na caixa do Mago em Ações.');
     secao('Mago', 'Ao criar e ao subir de nível, o app pede os truques e as magias novas do grimório (6 no nível 1, mais 2 por nível). As magias cinza estão só no grimório; o topo da página de Magias mostra Truques, Preparadas e o Grimório. No descanso curto: Recuperação Arcana (uma vez por descanso longo) e, do nível 5, Memorizar Magia. Ritual: o Mago lança qualquer ritual do grimório sem preparar. No 2 o Erudito dá Especialização; no 18 a Maestria em Magia e no 20 as Magias Assinatura (★) lançam sem espaço.');
     secao('Recursos de classe', 'Na página de ataques, a caixa da direita mostra um recurso (Fúria, Inspiração de Bardo, Sorte 2d20...). Tocar gasta um e rola o dado dele; segurar abre a lista de recursos (+ cria, ✕ apaga), com máximo, dado, gastável ou fixo e quando volta (descanso curto, longo ou nunca).');
     secao('Subir de nível', '⋮ → Subir de nível: escolha a classe (ou Multiclasse), os PV (Máx., Média ou Rolar), o aumento de atributos ou um talento nos níveis 4, 8, 12, 16 e 19, a subclasse no nível 3. As características novas, os espaços de magia e a proficiência entram sozinhos (dá para desfazer).');
