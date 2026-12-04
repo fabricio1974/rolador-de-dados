@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '5';
+const VERSAO_FICHA = '6';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -400,15 +400,23 @@ function botao(classe, filhos, aoTocar, aoSegurar) {
 // A ficha é só de consulta: os dados são rolados no app Rolador de Dados (botão d20) ou na mesa.
 
 // ---------- 7. Folha (janela que sobe de baixo) e campos ----------
+// Formulário aberto na folha: se ela fechar por fora (X, fundo, voltar), salva o que mudou.
+let salvarAoFechar = null;
+const retratoFolha = () => [...$('folha-corpo').querySelectorAll('input, select, textarea')].map(i => (i.type === 'checkbox' || i.type === 'radio') ? i.checked : i.value).join('\u0001');
 function abrirFolha(titulo, montar) {
   esconderAviso();
+  salvarAoFechar = null;
   $('folha-titulo').textContent = titulo;
   const corpo = $('folha-corpo');
   corpo.replaceChildren();
   montar(corpo);
   if ($('folha').hidden) {
     $('folha').hidden = false;
-    abrirCamada(() => { $('folha').hidden = true; $('folha-corpo').replaceChildren(); });   // solta a lista fechada (memória)
+    abrirCamada(() => {
+      const s = salvarAoFechar; salvarAoFechar = null;
+      if (s) s();
+      $('folha').hidden = true; $('folha-corpo').replaceChildren();   // solta a lista fechada (memória)
+    });
   }
   corpo.scrollTop = 0;
   const primeiro = corpo.querySelector('[data-foco]');
@@ -418,11 +426,14 @@ function abrirFolha(titulo, montar) {
 // Fecha a folha (se aberta) e depois faz "depois".
 function fecharFolha(depois = null) {
   if ($('folha').hidden) { if (depois) depois(); return; }
+  salvarAoFechar = null;   // fechada pelo próprio app (Salvar, Excluir...): nada a salvar de novo
   depoisDeVoltar = depois;
   voltar();
 }
-$('fechar-folha').addEventListener('click', () => fecharFolha());
-$('folha').addEventListener('click', (ev) => { if (ev.target === $('folha')) fecharFolha(); });
+// X e toque no fundo fecham como o "voltar": salvam o formulário aberto.
+const fecharFolhaPorFora = () => { if (!$('folha').hidden) voltar(); };
+$('fechar-folha').addEventListener('click', fecharFolhaPorFora);
+$('folha').addEventListener('click', (ev) => { if (ev.target === $('folha')) fecharFolhaPorFora(); });
 
 function campo(rotulo, entrada) {
   const l = el('label', 'campo');
@@ -689,7 +700,8 @@ function desenharPrincipal() {
   cab.append(el('span', '', ''), el('span', '', 'valor'), el('span', '', 'mod'), el('span', '', 'salv'));
   corpo.append(cab);
   // Destaque: o atributo mais alto (o principal da maioria das classes).
-  const maiorAtr = ordemAtributos.reduce((a, b) => (p.atributos[b] > p.atributos[a] ? b : a));
+  const prefere = (p.magias.length && p.conjuracao && p.conjuracao.atributo) || null;
+  const maiorAtr = ordemAtributos.reduce((a, b) => (p.atributos[b] > p.atributos[a] || (p.atributos[b] === p.atributos[a] && b === prefere) ? b : a));
   for (const id of ordemAtributos) {
     const nome = NOME_ATRIBUTO[id];
     const linha = el('div', 'linha-atr' + (id === maiorAtr ? ' destaque' : ''));
@@ -764,7 +776,7 @@ function desenharAtaques() {
     // Pergunta antes de tirar, para não apagar sem querer.
     tirar.addEventListener('click', async () => {
       const sim = await dialogo(`Tirar ${a.nome}?`, null, [{ texto: 'Cancelar', valor: false }, { texto: 'Tirar', valor: true }]);
-      if (sim) comDesfazer(`${a.nome} tirada`, () => p.ataques.splice(i, 1));
+      if (sim) comDesfazer(`Removido: ${a.nome}`, () => p.ataques.splice(i, 1));
     });
     linha.append(b, tirar);
     corpo.append(linha);
@@ -960,6 +972,14 @@ function formSimples(titulo, campos, aoSalvar, extras = []) {
       fecharFolha(() => desenhar());
     };
     corpo.append(linhaBotoes(...extras, botaoFolha('Salvar', 'principal', salvarForm)));
+    const inicial = retratoFolha();
+    salvarAoFechar = () => {
+      if (retratoFolha() === inicial) return;
+      const msg = aoSalvar();
+      if (msg) { avisar('Não salvo: ' + msg); return; }
+      salvar(); setTimeout(() => desenhar());
+      avisar('Alterações salvas.');
+    };
     corpo.querySelectorAll('input').forEach(i => i.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') salvarForm(); }));
   });
 }
@@ -1050,7 +1070,7 @@ function editarArma(i, modelo = null) {
     if (i === null) p.ataques.push(limpo); else p.ataques[i] = limpo;
   }, i === null ? [] : [botaoFolha('Apagar', 'perigo', () => {
     const nomeArma = p.ataques[i].nome;
-    fecharFolha(() => comDesfazer(`${nomeArma} tirada`, () => p.ataques.splice(i, 1)));
+    fecharFolha(() => comDesfazer(`Removido: ${nomeArma}`, () => p.ataques.splice(i, 1)));
   })]);
   $('folha-corpo').addEventListener('input', atualizar);
   $('folha-corpo').addEventListener('change', atualizar);
@@ -1097,7 +1117,7 @@ function folhaEspacos() {
 function folhaMagia(i) {
   const m = p.magias[i];
   abrirFolha(m.nome, (corpo) => {
-    corpo.append(dica(`${ORDINAIS[m.nivel] === 'Truques' ? 'Truque' : ORDINAIS[m.nivel]} · ${m.preparada ? 'Preparada' : 'Não preparada'}` +
+    corpo.append(dica(`${m.nivel === 0 ? 'Truque' : ORDINAIS[m.nivel] + ' · ' + (m.preparada ? 'Preparada' : 'Não preparada')}` +
       (m.salvaguarda ? ` · Salvaguarda de ${NOME_ATRIBUTO[m.salvaguarda]} CD ${cdMagia(p)}` : '')));
     const ref = m.ref && magiaDoSRD(m.ref);
     if (ref) corpo.append(fichaDaMagia(ref));
@@ -1125,7 +1145,7 @@ function folhaMagia(i) {
       linhaBotoes(lancar),
       extras.length ? linhaBotoes(...extras) : '',
       linhaBotoes(
-        botaoFolha(m.preparada ? 'Desmarcar preparada' : 'Marcar preparada', '', () => {
+        m.nivel === 0 ? null : botaoFolha(m.preparada ? 'Desmarcar preparada' : 'Marcar preparada', '', () => {
           m.preparada = !m.preparada; salvar(); fecharFolha(() => desenhar());
         }),
         botaoFolha('Editar', '', () => editarMagia(i))));
@@ -1137,7 +1157,7 @@ function editarMagia(i, nivelNovo = 0) {
   const nome = entrada(i === null ? '' : m.nome, 'text', { foco: i === null, maxLength: 80, placeholder: 'Ex.: Bola de Fogo (V, S, M)' });
   const nivel = selecao(ORDINAIS.map((o, n) => [String(n), n ? o : 'Truque']), String(m.nivel));
   const prep = marcar('Preparada', m.preparada);
-  const atq = marcar(`Rola o Ataque Mágico (1d20${comSinal(ataqueMagia(p))})`, m.ataque);
+  const atq = marcar(`Usa o Ataque Mágico (${comSinal(ataqueMagia(p))})`, m.ataque);
   const rolagem = entrada(m.rolagem, 'text', { maxLength: 120, autocapitalize: 'off', spellcheck: false, placeholder: 'Ex.: 8d6 ou Dano: 3d8; Fogo: 1d6' });
   const notas = areaTexto(m.notas);
   formSimples(i === null ? 'Nova magia' : 'Editar magia', [campo('Nome', nome), campo('Nível', nivel), prep, atq,
@@ -1210,7 +1230,7 @@ function folhaDescanso() {
           p.recursos = descansarRecursos(p.recursos, false);
           salvar(); desenhar();
           devolverEspacosDoPacto();                  // Bruxo: Magia de Pacto volta no descanso curto
-          while (await dialogoDadosVida() === 'gastou') { /* gastou um dado: pode gastar outro */ }
+          while (await dialogoDadosVida(true) === 'gastou') { /* gastou um dado: pode gastar outro */ }
           await descansoCurtoDoMago(true);
           const alvo = p;
           avisar('Descanso curto feito', 'Desfazer', () => {

@@ -58,10 +58,12 @@ function dialogo(titulo, montar, botoes) {
     const aberto = performance.now();
     fundo.addEventListener('click', (ev) => { if (ev.target === fundo && performance.now() - aberto > 350) fechar(null); });
     // Editores com um só botão "Concluído": voltar ou tocar fora também salva (não perde o que mudou).
-    const salvaAoSair = botoes.length === 1 && botoes[0].texto === 'Concluído' && typeof botoes[0].valor === 'function';
+    // (o "Cancelar" ao lado continua descartando; só voltar/tocar fora salva)
+    const ultimo = botoes[botoes.length - 1];
+    const salvaAoSair = !!ultimo && ultimo.texto === 'Concluído' && typeof ultimo.valor === 'function';
     abrirCamada(() => {
       if (!porBotao && salvaAoSair && resultado === null) {
-        try { const v = botoes[0].valor(ctx); if (v !== undefined) resultado = v; } catch { /* inválido: descarta */ }
+        try { const v = ultimo.valor(ctx); if (v !== undefined) resultado = v; } catch { /* inválido: descarta */ }
       }
       fundo.remove(); resolve(resultado);
     });
@@ -213,7 +215,7 @@ async function subirUmNivel() {
       corpo.append(d);
     }
     if (!dados) corpo.append(el('p', 'dialogo-dica', 'Classe fora do SRD: escreva as características novas em Detalhes.'));
-  }, [{ texto: 'Concluído', valor: true }]);
+  }, [{ texto: 'Continuar', valor: true }]);
   await escolherEstiloSeGanhou(novas, c.id);
   await escolherMagiasDoNivel(c.id, nivelClasse);   // truques, grimório, Sábio da Adivinhação, Erudito...
   if (aumento && aumento.talento) await aoGanharTalento(aumento.talento, aumento.talentoAtributo);
@@ -291,7 +293,7 @@ async function dialogoAumento(epico) {
       atualizar();
     }, [
       { texto: 'Escolher Talento', valor: 'talento' },
-      { texto: 'Concluído', valor: (ctx) => (ctx.valor.length ? { atributos: ctx.valor } : undefined) },
+      { texto: 'Continuar', valor: (ctx) => (ctx.valor.length ? { atributos: ctx.valor } : undefined) },
     ]);
     if (r !== 'talento') return r;
     const t = await escolherTalento(epico ? 'Dádiva Épica' : 'Geral', { nivel: p.nivel + 1 });   // nível que vai ter
@@ -303,7 +305,7 @@ async function dialogoAumento(epico) {
         ctx.valor = t.aumento.atributos[0];
         corpo.append(radios(t.aumento.atributos.map(a => [a, NOME_ATRIBUTO[a], `${p.atributos[a]} → ${Math.min(t.aumento.max || 20, p.atributos[a] + t.aumento.qtd)}`]),
           ctx.valor, (v) => { ctx.valor = v; }));
-      }, [{ texto: 'Concluído', valor: (ctx) => ctx.valor }]);
+      }, [{ texto: 'Continuar', valor: (ctx) => ctx.valor }]);
       if (!atr) continue;
       res.talentoAtributo = atr;
     }

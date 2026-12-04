@@ -35,7 +35,7 @@ const aplicarEdicao = () => { salvar(); desenhar(); };
 
 // ---------- Atributos (todos juntos) e salvaguardas ----------
 async function editarAtributos() {
-  const ok = await dialogo('', (corpo, ctx) => {
+  const ok = await dialogo('Atributos e salvaguardas', (corpo, ctx) => {
     const valores = {}, profs = {}, bonus = {};
     const g1 = el('div', 'grade-sub');
     for (const a of ATRIBUTOS) { valores[a.id] = campoSub(a.nome, p.atributos[a.id]); g1.append(valores[a.id]); }
@@ -95,7 +95,7 @@ async function editarPericia(id) {
 
 // ---------- Iniciativa ----------
 async function editarIniciativa() {
-  const ok = await dialogo('', (corpo, ctx) => {
+  const ok = await dialogo('Iniciativa', (corpo, ctx) => {
     const previa = el('div', 'caixa-verde previa');
     const num = el('span', 'num-grande');
     previa.append(el('span', 'rot', 'Iniciativa'), num);
@@ -129,7 +129,7 @@ async function editarIniciativa() {
 
 // ---------- Deslocamento (andar, voo, natação, escavação, escalada) ----------
 async function editarDeslocamento() {
-  const ok = await dialogo('', (corpo, ctx) => {
+  const ok = await dialogo('Deslocamento', (corpo, ctx) => {
     const copia = structuredClone(p.deslocamentos);
     let tipo = 'andar';
     const previa = el('div', 'caixa-verde previa');
@@ -224,7 +224,7 @@ function escolherArmadura() {
 
 // ---------- Conjuração: Ataque Mágico e CD ----------
 async function editarConjuracao() {
-  const ok = await dialogo('', (corpo, ctx) => {
+  const ok = await dialogo('Conjuração', (corpo, ctx) => {
     const c = structuredClone(p.conjuracao);
     const topo = el('div', 'pv-colunas');
     const atq = el('b'), cd = el('b');
@@ -263,9 +263,11 @@ async function editarConjuracao() {
 }
 
 // ---------- Dados de Vida ("3 d 6" por classe) ----------
-async function dialogoDadosVida() {
+// descanso = true: só gastar dados (os totais não ficam editáveis).
+async function dialogoDadosVida(descanso = false) {
   const con = modDe(p, 'con');
-  const r = await dialogo('Dados de Vida', (corpo, ctx) => {
+  const r = await dialogo(descanso ? 'Descanso curto' : 'Dados de Vida', (corpo, ctx) => {
+    if (descanso) corpo.append(el('p', 'dialogo-dica', 'Gaste Dados de Vida para curar: role na mesa ou no Rolador e digite quanto curou.'));
     const linhas = [];
     p.classes.forEach((c, i) => {
       if (p.classes.length > 1) corpo.append(el('h3', 'sub-titulo', `${c.nome || 'Classe'} ${c.nivel}`));
@@ -274,7 +276,8 @@ async function dialogoDadosVida() {
       const dado = selecao(DADOS_DE_VIDA.map(d => [String(d), String(d)]), String(c.dadoVida));
       dado.className = 'sublinhado';
       const linha = el('div', 'linha-dados-vida');
-      linha.append(qtd, el('span', 'letra-d', 'd'), dado);
+      if (descanso) linha.append(el('span', '', `Restam ${c.nivel - c.gastos} de ${c.nivel} (d${c.dadoVida})`));
+      else linha.append(qtd, el('span', 'letra-d', 'd'), dado);
       const gastar = el('button', 'botao-texto-android', `Gastar 1 dado (1d${c.dadoVida}${comSinal(con)})`);
       gastar.type = 'button';
       gastar.disabled = c.nivel - c.gastos <= 0;
@@ -287,12 +290,13 @@ async function dialogoDadosVida() {
     ctx.ler = () => {
       linhas.forEach(({ qtd, dado }, i) => {
         const c = p.classes[i];
+        if (descanso) return;
         c.gastos = c.nivel - Math.max(0, Math.min(c.nivel, numeroDe(qtd, c.nivel)));
         c.dadoVida = Number(dado.value);
       });
-      return { salvar: true };
+      return descanso ? null : { salvar: true };
     };
-  }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler() }]);
+  }, [{ texto: descanso ? 'Terminar descanso' : 'Concluído', valor: (ctx) => ctx.ler() }]);
   if (!r) return;
   if (r.salvar) { aplicarEdicao(); return; }
   // Gastar um dado: o jogador rola (Rolador ou mesa) e digita quanto curou; oferece Desfazer.
@@ -315,7 +319,7 @@ async function dialogoDadosVida() {
 
 // ---------- Topo da página de ataques: atributo em destaque e recursos de classe ----------
 async function editarDestaque() {
-  const ok = await dialogo('', (corpo, ctx) => {
+  const ok = await dialogo('Caixa de destaque', (corpo, ctx) => {
     const recs = structuredClone(p.recursos);
     let atual = Math.min(p.recursoDestaque, Math.max(0, recs.length - 1));
     const atr = caixaSelecao('Atributo em Destaque:', ATRIBUTOS.map(a => [a.id, a.nome]), p.atributoDestaque);
@@ -395,7 +399,7 @@ async function editarDestaque() {
 
 // ---------- Lista de personagens (pasta) ----------
 async function dialogoPersonagens() {
-  const r = await dialogo('', (corpo, ctx) => {
+  const r = await dialogo('Personagens', (corpo, ctx) => {
     for (const x of personagens) {
       const linha = el('div', 'linha-personagem' + (x === p ? ' atual' : ''));
       const abrir = el('button', 'abrir', `${x.nome}, ${classeENivelDe(x)}`);
@@ -404,8 +408,7 @@ async function dialogoPersonagens() {
       const tirar = el('button', 'tirar');
       tirar.type = 'button';
       tirar.setAttribute('aria-label', `Apagar ${x.nome}`);
-      tirar.classList.add('letra');
-      tirar.textContent = 'X';
+      tirar.append(icone('lixeira'));
       tirar.addEventListener('click', () => ctx.fechar({ apagar: x }));
       linha.append(abrir, tirar);
       corpo.append(linha);

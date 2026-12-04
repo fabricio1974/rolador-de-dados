@@ -51,7 +51,7 @@ async function novoPersonagemComCriador() {
 
 // 1) Nome, espécie (e linhagem), classe e antecedente
 function passoBasico(e) {
-  return dialogo('', (corpo, ctx) => {
+  return dialogo('Novo personagem', (corpo, ctx) => {
     const tabela = el('div', 'tabela-criador');
     const linha = (rotulo, no) => { const l = el('label', 'linha-criador'); l.append(el('span', '', rotulo), no); tabela.append(l); return l; };
     const nome = entrada(e.nome, 'text', { placeholder: 'Nome', maxLength: 60 });

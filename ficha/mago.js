@@ -34,7 +34,10 @@ function infoMagias() {
 // Tocar marca/desmarca; o "i" mostra a magia inteira. Devolve a lista escolhida ([] = pulou).
 function escolherVariasMagias({ titulo, texto, qtd, filtro }) {
   const ja = new Set(p.magias.map(m => m.ref).filter(Boolean));
-  const opcoes = D5.magias.filter(m => !ja.has(m.id) && filtro(m))
+  // Também pelo nome (sem o "(V, S, M)"): magias anotadas à mão não têm ref.
+  const nomeBase = (n) => semAcento(String(n).replace(/\s*\(.*$/, '').replace(/\s+-\s.*$/, '')).trim();
+  const jaNomes = new Set(p.magias.map(m => nomeBase(m.nome)));
+  const opcoes = D5.magias.filter(m => !ja.has(m.id) && !jaNomes.has(nomeBase(m.nome)) && filtro(m))
     .sort((a, b) => a.nivel - b.nivel || a.nome.localeCompare(b.nome, 'pt'));
   if (!opcoes.length || qtd <= 0) return Promise.resolve([]);
   const marcadas = new Set();
@@ -43,6 +46,7 @@ function escolherVariasMagias({ titulo, texto, qtd, filtro }) {
     const atualizar = () => {
       conta.textContent = `${texto} Escolhidas: ${marcadas.size} de ${qtd}.`;
       ctx.botoes.ok.textContent = marcadas.size ? `Adicionar (${marcadas.size})` : 'Adicionar';
+      ctx.botoes.ok.disabled = !marcadas.size;
     };
     const itens = opcoes.map(m => {
       const linha = el('div', 'item-escolha item-multi');
@@ -98,7 +102,7 @@ let magiasPuladas = 0;
 async function escolherMagiasDoNivel(classeId, nivelClasse) {
   magiasPuladas = 0;
   await escolherMagiasDoNivelSem(classeId, nivelClasse);
-  if (magiasPuladas) avisar(`Ficaram ${magiasPuladas} magia(s) por escolher: use o + na página Magias.`);
+  if (magiasPuladas) avisar(magiasPuladas === 1 ? 'Ficou 1 magia por escolher: use o + na página Magias.' : `Ficaram ${magiasPuladas} magias por escolher: use o + na página Magias.`);
 }
 async function escolherMagiasDoNivelSem(classeId, nivelClasse) {
   const d = classeDoSRD(classeId);
@@ -152,7 +156,7 @@ async function escolherMagiasDoNivelSem(classeId, nivelClasse) {
   if (nivelClasse === 20) await escolherAssinatura();
   // Maestria e Assinatura saem da contagem: avisa que dá para preparar mais.
   const info = infoMagias();
-  if (info.preparadas < info.preparadasMax) avisar(`Você pode preparar mais ${info.preparadasMax - info.preparadas} magia(s) do grimório (página Magias, toque e "Marcar preparada").`);
+  if (info.preparadas < info.preparadasMax) avisar(`Você pode preparar mais ${info.preparadasMax - info.preparadas === 1 ? '1 magia' : (info.preparadasMax - info.preparadas) + ' magias'} do grimório (página Magias, toque e "Marcar preparada").`);
 }
 
 // ---------- Erudito (Mago 2): Especialização numa perícia de estudo ----------
@@ -388,7 +392,7 @@ function caixaDoMago() {
     b.addEventListener('click', aoTocar);
     caixa.append(b);
   };
-  linha('Recuperação Arcana', p.recuperacaoArcanaUsada ? 'Usada (volta no Descanso Longo)' : `Disponível no Descanso Curto · até ${Math.ceil(nivel / 2)} níveis`,
+  linha('Recuperação Arcana', p.recuperacaoArcanaUsada ? 'Usada (volta no Descanso Longo)' : `Disponível no Descanso Curto · até ${Math.ceil(nivel / 2)} ${Math.ceil(nivel / 2) === 1 ? 'nível' : 'níveis'}`,
     () => avisar(p.recuperacaoArcanaUsada ? 'Já usada. Volta depois de um Descanso Longo.' : 'Use ao terminar um Descanso Curto: menu ⋮ → Descanso → Descanso curto.'), p.recuperacaoArcanaUsada ? 'usado' : '');
   if (ehAdivinho() && nivel >= 10) {
     const ativo = OPCOES_TERCEIRO_OLHO.find(o => o[0] === p.terceiroOlho.ativo);
@@ -640,7 +644,7 @@ function faixaEfeitos() {
 function lembrarConcentracao(dano) {
   if (!p.concentracao || dano <= 0) return;
   const cd = Math.min(30, Math.max(10, Math.floor(dano / 2)));
-  setTimeout(() => avisar(`Concentração (${p.concentracao}): salvaguarda de Constituição CD ${cd} (${comSinal(salvaguarda(p, 'con'))})`), 2600);
+  setTimeout(() => avisar(`Concentração (${p.concentracao}): salvaguarda de Constituição CD ${cd} (${comSinal(salvaguarda(p, 'con'))})`), 5200);   // depois do Desfazer do dano
 }
 
 // ---------- Equipamento inicial: "Escolha A ou B: (A) ...; ou (B) N PO" vira itens e moedas ----------

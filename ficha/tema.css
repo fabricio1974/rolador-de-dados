@@ -343,3 +343,24 @@ body:has(.pagina input:focus, .pagina textarea:focus) .abas { display: none; }
   .pagina { gap: 8px; }
   .segmento button { padding-top: 4px; padding-bottom: 4px; }
 }
+
+/* ---------- Ajustes de experiência (rodada 2) ---------- */
+.item-multi.marcado { background: #2a2414; box-shadow: inset 3px 0 var(--ouro); }
+.item-multi-ver { color: var(--ouro); border-left-color: var(--linha2); }
+.botao-redondo { background: #222; color: var(--tx); border-color: var(--linha2); min-width: 44px; min-height: 44px; }
+.campo-sub span { color: var(--mu); overflow-wrap: normal; hyphens: manual; font-size: .85rem; }
+.linha-sub .campo-sub { min-width: 64px; }
+.linha-sub { flex-wrap: wrap; row-gap: 8px; }
+.linha-pressagios { display: flex; gap: 16px; justify-content: center; }
+.linha-pressagios input { width: 64px; text-align: center; }
+.menu { max-height: calc(100dvh - var(--seg-topo, 0px) - 16px); overflow-y: auto; }
+.linha-mini button, .linha-mini .mini, .classe-pc { min-height: 40px; }
+.tirar-x { min-width: 40px; min-height: 40px; }
+.segmento-bonus button, .bonus-seg button { min-width: 40px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .segmento.so-um { display: none; }
+  .barra { padding-top: 4px; padding-bottom: 4px; }
+  .menu button { padding-top: 8px; padding-bottom: 8px; }
+}
+/* Com uma janela aberta, o aviso sobe para o topo (não cobre os botões dela) */
+body:has(.dialogo-fundo) .snackbar { bottom: auto; top: calc(var(--seg-topo, 0px) + 12px); }
