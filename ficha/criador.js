@@ -329,6 +329,11 @@ function criarPersonagem(e) {
   atualizarConjuracao();
   trocarPara(p);
   irParaPagina(0);
-  escolherEstiloSeGanhou(p.caracteristicas, classe.id);   // Guerreiro: escolhe o Estilo de Luta agora
-  avisar(`${p.nome} criado! Escolha magias e armas nas páginas de Magias e Ataques.`);
+  avisar(`${p.nome} criado!`);
+  (async () => {
+    await escolherEstiloSeGanhou(p.caracteristicas, classe.id);   // Guerreiro: escolhe o Estilo de Luta agora
+    await escolherMagiasDoNivel(classe.id, 1);                    // truques e magias (Mago: grimório com 6)
+    await escolherMagiasDoTalento(talento);                       // Iniciado em Magia do antecedente
+    if (talEsp) await escolherMagiasDoTalento(talEsp);
+  })();
 }

@@ -264,7 +264,9 @@ function escalarDados(expr, vezes) {
 function descansoLongo(p) {
   const espacos = {};
   for (const [n, e] of Object.entries(p.espacos)) espacos[n] = { ...e, usados: 0 };
-  return { ...p, pv: p.pvMax, pvTemp: 0, classes: p.classes.map(c => ({ ...c, gastos: 0 })), espacos, recursos: descansarRecursos(p.recursos, true) };
+  return { ...p, pv: p.pvMax, pvTemp: 0, classes: p.classes.map(c => ({ ...c, gastos: 0 })), espacos, recursos: descansarRecursos(p.recursos, true),
+    magias: (p.magias || []).map(m => (m.livreUsada ? { ...m, livreUsada: false } : m)),
+    recuperacaoArcanaUsada: false, terceiroOlho: { ativo: '', usado: false } };
 }
 // Ganho de PV ao subir de nível: média do dado de vida (arredondada para cima) + CON.
 const mediaDadoVida = (d) => d / 2 + 1;
@@ -361,6 +363,9 @@ function limparMagia(m) {
     ref: texto(m.ref, 60),              // id da magia no SRD (para mostrar a descrição)
     rolagem: texto(m.rolagem, 120),
     notas: texto(m.notas, 2000),
+    // Mago 18/20: Maestria em Magia (sem espaço à vontade) ou Assinatura (uma vez por descanso).
+    especial: ['maestria', 'assinatura'].includes(m.especial) ? m.especial : '',
+    livreUsada: m.livreUsada === true,
   };
 }
 
@@ -471,7 +476,13 @@ function limparPersonagem(x) {
       espacosTipo: TIPOS_ESPACOS.some(t => t[0] === conj.espacosTipo) ? conj.espacosTipo : 'auto',
     },
     espacos,
-    magias: Array.isArray(x.magias) ? x.magias.slice(0, 300).map(limparMagia) : [],
+    magias: Array.isArray(x.magias) ? x.magias.slice(0, 400).map(limparMagia) : [],
+    // Mago: Recuperação Arcana usada (volta no descanso longo) e o Terceiro Olho do Adivinho.
+    recuperacaoArcanaUsada: x.recuperacaoArcanaUsada === true,
+    terceiroOlho: {
+      ativo: ['escuro', 'idiomas', 'invisibilidade'].includes(x.terceiroOlho && x.terceiroOlho.ativo) ? x.terceiroOlho.ativo : '',
+      usado: !!(x.terceiroOlho && x.terceiroOlho.usado === true),
+    },
     moedas, textos,
     // Portento (Adivinho): os d20 rolados no descanso longo, cada um usado uma vez.
     portento: Array.isArray(x.portento) ? x.portento.filter(v => v && typeof v === 'object').slice(0, 3)

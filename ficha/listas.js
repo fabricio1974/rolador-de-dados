@@ -96,7 +96,7 @@ function escolherMagia(nivel = null) {
     const itens = [...D5.magias]
       .sort((a, b) => a.nivel - b.nivel || a.nome.localeCompare(b.nome, 'pt'))
       .map(m => {
-        const it = { m, chave: semAcento(m.nome + ' ' + m.en) };
+        const it = { m, chave: semAcento(m.nome + ' ' + m.en + ' ' + (m.en2 || '')) };
         it.no = itemLista(m.nome, ESCOLAS_ABREV(m), () => verMagia(it), naFicha.has(m.id) ? '✓' : '');
         return it;
       });

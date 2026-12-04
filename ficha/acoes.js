@@ -112,6 +112,9 @@ function desenharAcoes() {
     pg.append(caixa);
   }
 
+  const mago = caixaDoMago();
+  if (mago) pg.append(mago);
+
   // Atalhos no topo: pula direto para Ação, Ação Bônus ou Reação (a lista de Ação pode ser longa).
   const atalhos = el('div', 'atalhos-acao');
   for (const [id, titulo] of [['acao', 'Ação'], ['bonus', 'Bônus'], ['reacao', 'Reação']]) {

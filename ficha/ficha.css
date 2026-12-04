@@ -893,3 +893,30 @@ body.com-selecao .snackbar { bottom: calc(76px + var(--seg-baixo)); }
 .talento.bloqueado summary b { color: #777; }
 /* Nome do item não cobre o ✓ da seleção */
 .galeria .foto:has(.marca-foto) .selo-item { max-width: calc(100% - 40px); }
+/* v9: Mago — contagem de magias, escolher várias, caixa do Mago em Ações */
+.conta-magias { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 4px 12px 2px; font-size: .82rem; color: #555; }
+.conta-magias b { color: #222; }
+.conta-magias .passou b { color: #c62828; }
+.conta-magias .grimorio { margin-left: auto; }
+.estrela-magia { margin-left: 4px; color: #b8860b; font-size: .8em; flex: none; }
+.estrela-magia.usada { color: #aaa; }
+.selo-especial { margin: 0 0 6px; color: #8a6d0b; font-weight: 600; font-size: .85rem; }
+.item-multi { display: flex; align-items: stretch; padding: 0; }
+.item-multi-nome { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 10px 12px; text-align: left; font: inherit; color: inherit; }
+.item-multi-nome > span:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.item-multi-ver { flex: none; width: 44px; border: 0; border-left: 1px solid #e0e0e0; background: none; font: italic 700 1rem serif; color: #2b6070; }
+.item-multi.marcado { background: #e8f2f4; }
+.caixa-mago { margin: 8px 10px; padding: 8px 10px; border-radius: 10px; background: #f3eefa; border: 1px solid #d9cdee; }
+.caixa-mago .portento-cab small { margin-left: auto; color: #555; font-size: .78rem; }
+.linha-mago { display: flex; flex-direction: column; align-items: flex-start; width: 100%; padding: 8px 4px; border: 0; border-top: 1px solid #e2d9f1; background: none; text-align: left; font: inherit; color: inherit; }
+.linha-mago small { color: #555; font-size: .78rem; }
+.linha-mago.usado span { color: #888; }
+.rituais-mago { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; border-top: 1px solid #e2d9f1; }
+.rituais-mago small { width: 100%; color: #555; font-size: .78rem; }
+.linha-recuperar { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+.linha-recuperar span { flex: 1; }
+.linha-recuperar b { min-width: 1.5em; text-align: center; }
+.botao-redondo { width: 36px; height: 36px; border-radius: 50%; border: 1px solid #bbb; background: #fff; font-size: 1.2rem; }
+.linha-marcar { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+.linha-marcar input { width: 20px; height: 20px; }
+.botao.apagado { opacity: .55; }

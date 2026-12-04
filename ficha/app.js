@@ -749,6 +749,15 @@ function desenharMagias() {
     caixaNumero('caixa-roxa', 'CD', cdMagia(p), editarConjuracao, editarConjuracao),
   );
   pg.append(caixas);
+  const info = infoMagias();
+  if (info.truquesMax || info.preparadasMax) {
+    const conta = el('div', 'conta-magias');
+    const parte = (rot, atual, max) => { const s = el('span', atual > max ? 'passou' : ''); s.append(rot + ' ', el('b', '', `${atual} / ${max}`)); return s; };
+    if (info.truquesMax) conta.append(parte('Truques', info.truques, info.truquesMax));
+    if (info.preparadasMax) conta.append(parte('Preparadas', info.preparadas, info.preparadasMax));
+    if (nivelNaClasse('mago')) conta.append(el('span', 'grimorio', `Grimório: ${info.grimorio}`));
+    pg.append(conta);
+  }
 
   for (let n = 0; n <= 9; n++) {
     const doNivel = p.magias.map((m, i) => [m, i]).filter(([m]) => m.nivel === n);
@@ -763,7 +772,9 @@ function desenharMagias() {
     pg.append(cab);
     const lista = el('div', 'lista-magias');
     for (const [m, i] of doNivel) {
-      const b = botao('magia' + (m.preparada ? '' : ' nao-preparada'), [el('span', 'encaixar', m.nome)], () => folhaMagia(i), () => editarMagia(i));
+      const filhos = [el('span', 'encaixar', m.nome)];
+      if (m.especial) filhos.push(el('span', 'estrela-magia' + (m.livreUsada ? ' usada' : ''), '★'));
+      const b = botao('magia' + (m.preparada || m.especial ? '' : ' nao-preparada'), filhos, () => folhaMagia(i), () => editarMagia(i));
       lista.append(b);
     }
     const nova = botao('magia nova', ['+'], () => escolherMagia(n));
@@ -1003,16 +1014,20 @@ function folhaMagia(i) {
     if (m.notas) corpo.append(el('p', 'notas-magia', m.notas));
     const expr = exprMagia(p, m);
     if (expr) corpo.append(dica('Rolagem: ' + expr));
-    const lancar = m.nivel > 0 ? botaoFolha('Lançar (gasta espaço)', 'principal', () => {
-      const esp = p.espacos[m.nivel];
-      if (!esp || esp.usados >= esp.max) { fecharFolha(() => avisar(`Sem espaços de ${ORDINAIS[m.nivel]}.`)); return; }
-      fecharFolha(() => {
-        comDesfazer(`${m.nome}: espaço de ${ORDINAIS[m.nivel]} gasto`, () => { esp.usados += 1; });
-        if (expr) rolarExpr(m.nome, expr, () => editarMagia(i));
-      });
-    }) : null;
+    const lancar = m.nivel > 0 ? botaoFolha('Lançar (gasta espaço)', 'principal', () => fecharFolha(() => lancarMagia(i))) : null;
+    // Sem espaço: Maestria em Magia (à vontade), Assinatura (uma vez por descanso) e Ritual.
+    const extras = [];
+    if (m.especial === 'maestria') extras.push(botaoFolha('Sem espaço (Maestria)', '', () => fecharFolha(() => lancarMagia(i, 'maestria'))));
+    if (m.especial === 'assinatura') {
+      extras.push(m.livreUsada ? botaoFolha('Assinatura já usada', 'apagado', () => avisar('Volta depois de um Descanso Curto ou Longo.'))
+        : botaoFolha('Sem espaço (Assinatura)', '', () => fecharFolha(() => lancarMagia(i, 'assinatura'))));
+    }
+    // Ritual: preparada, ou qualquer uma do grimório para o Mago (Adepto de Rituais).
+    if (ref && ref.ritual && (m.preparada || nivelNaClasse('mago'))) extras.push(botaoFolha('Como Ritual (+10 min)', '', () => fecharFolha(() => lancarMagia(i, 'ritual'))));
+    if (m.especial) corpo.prepend(el('p', 'selo-especial', m.especial === 'maestria' ? '★ Maestria em Magia: sempre preparada' : '★ Magia Assinatura: sempre preparada'));
     corpo.append(
       linhaBotoes(lancar, expr ? botaoFolha('Rolar', lancar ? '' : 'principal', () => rolarExpr(m.nome, expr, () => editarMagia(i))) : null),
+      extras.length ? linhaBotoes(...extras) : '',
       linhaBotoes(
         botaoFolha(m.preparada ? 'Desmarcar preparada' : 'Marcar preparada', '', () => {
           m.preparada = !m.preparada; salvar(); fecharFolha(() => desenhar());
@@ -1094,7 +1109,7 @@ function folhaDescanso() {
       linhaBotoes(
         botaoFolha('Descanso curto', '', () => fecharFolha(() => {
           if (p.recursos.some(r => r.gastavel && r.usados)) comDesfazer('Descanso curto: recursos recuperados', () => { p.recursos = descansarRecursos(p.recursos, false); });
-          dialogoDadosVida();
+          descansoCurtoDoMago().then(dialogoDadosVida);   // Mago primeiro: o Desfazer da cura fica por último
         })),
         botaoFolha('Descanso longo', 'principal', () => fecharFolha(() => {
           comDesfazer('Descanso longo: tudo recuperado', () => { Object.assign(p, descansoLongo(p)); });
@@ -1158,7 +1173,8 @@ function folhaAjuda() {
     secao('Personagem novo', 'Na pasta → Novo Personagem → Usar o Criador de Personagem: nome, espécie (e linhagem), classe e antecedente; valores de atributo (Personalizado, Padrão 15/14/13/12/10/8, Compra de Pontos 27 ou Rolar 4d6); bônus do antecedente; perícias da classe; PV do primeiro nível.');
     secao('Editar segurando', 'Segure Iniciativa (proficiência, metade, atributo extra), Deslocamento (andar, voo, natação, escavação, escalada), CA (armadura, escudo, tipo, atributo adicional, Selecionar Armadura), um atributo (todos os valores, proficiências e bônus de salvaguarda), uma perícia (proficiência, dobrada, bônus), Dados de Vida e o Ataque Mágico/CD (bônus extras, tipo de espaços).');
     secao('Ações', 'A página Ações junta o que dá para fazer com Ação, Ação Bônus e Reação: armas (toque rola), magias preparadas pelo tempo de conjuração, características, poções do inventário (beber é Ação Bônus e já cura) e as ações de todo mundo (toque para ler a regra). Os atalhos no topo pulam para cada parte.');
-    secao('Adivinho', 'Mago da escola de Adivinhação (resumo do Livro do Jogador 2024): escolha no nível 3 ou escreva a subclasse no editor de classes. O Portento rola 2d20 (3 no nível 14) a cada descanso longo; na página Ações, toque num valor para marcar como usado.');
+    secao('Adivinho', 'Mago da escola de Adivinhação (resumo do Livro do Jogador 2024): escolha no nível 3 ou escreva a subclasse no editor de classes. O Portento rola 2d20 (3 no nível 14) a cada descanso longo; na página Ações, toque num valor para marcar como usado. Sábio da Adivinhação pede as magias grátis ao subir de nível; Adivinhação Especialista oferece recuperar um espaço menor ao lançar uma magia de Adivinhação com espaço de 2º+; O Terceiro Olho fica na caixa do Mago em Ações.');
+    secao('Mago', 'Ao criar e ao subir de nível, o app pede os truques e as magias novas do grimório (6 no nível 1, mais 2 por nível). As magias cinza estão só no grimório; o topo da página de Magias mostra Truques, Preparadas e o Grimório. No descanso curto: Recuperação Arcana (uma vez por descanso longo) e, do nível 5, Memorizar Magia. Ritual: o Mago lança qualquer ritual do grimório sem preparar. No 2 o Erudito dá Especialização; no 18 a Maestria em Magia e no 20 as Magias Assinatura (★) lançam sem espaço.');
     secao('Recursos de classe', 'Na página de ataques, a caixa da direita mostra um recurso (Fúria, Inspiração de Bardo, Sorte 2d20...). Tocar gasta um e rola o dado dele; segurar abre a lista de recursos (+ cria, ✕ apaga), com máximo, dado, gastável ou fixo e quando volta (descanso curto, longo ou nunca).');
     secao('Subir de nível', '⋮ → Subir de nível: escolha a classe (ou Multiclasse), os PV (Máx., Média ou Rolar), o aumento de atributos ou um talento nos níveis 4, 8, 12, 16 e 19, a subclasse no nível 3. As características novas, os espaços de magia e a proficiência entram sozinhos (dá para desfazer).');
     secao('Listas do D&D 2024', 'Ao criar arma (Nova) ou magia (+), escolha da lista em português (SRD 5.2.1) ou crie uma personalizada. Em Detalhes, o ▾ de Espécie e Antecedente abre a lista; as características aparecem no cartão Características e Talentos (toque para ler).');

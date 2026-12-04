@@ -204,7 +204,10 @@ teste('todos os talentos de 2024, com descrição', () => {
 teste('dados do SRD em português: completos e coerentes', () => {
   const D = require('./dados5e.js');
   assert.strictEqual(D.classes.length, 12);
-  assert.strictEqual(D.magias.length, 339);
+  assert.strictEqual(D.magias.length, 391);           // todas as do Livro do Jogador 2024 (339 do SRD + 52)
+  assert.strictEqual(D.antecedentes.length, 16);
+  assert.strictEqual(D.especies.length, 10);
+  for (const m of D.magias) assert.ok(m.descricao && m.tempo && m.alcance && m.duracao && m.componentes && m.classes.length, m.en);
   const ids = new Set(D.classes.map(c => c.id));
   const pericias = new Set(R.PERICIAS.map(x => x.id));
   for (const c of D.classes) {

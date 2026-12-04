@@ -176,6 +176,8 @@ async function subirDeNivel() {
     if (!dados) corpo.append(el('p', 'dialogo-dica', 'Classe fora do SRD: escreva as características novas em Detalhes.'));
   }, [{ texto: 'Concluído', valor: true }]);
   await escolherEstiloSeGanhou(novas, c.id);
+  await escolherMagiasDoNivel(c.id, nivelClasse);   // truques, grimório, Sábio da Adivinhação, Erudito...
+  if (aumento && aumento.talento) await escolherMagiasDoTalento(aumento.talento);
   avisar(`${p.nome} chegou ao nível ${p.nivel}`, 'Desfazer', () => {
     const i = personagens.indexOf(p);
     personagens[i] = antes; p = antes; salvar(); desenhar(true);
