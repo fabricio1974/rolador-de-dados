@@ -48,9 +48,9 @@
 
 <!-- Folha que sobe de baixo: editar, PV, listas... -->
 <div class="folha-fundo" id="folha" hidden>
-  <div class="folha" role="dialog" aria-labelledby="folha-titulo">
+  <div class="folha" role="dialog" aria-modal="true" aria-labelledby="folha-titulo">
     <header>
-      <h2 id="folha-titulo"></h2>
+      <h2 id="folha-titulo" tabindex="-1"></h2>
       <button class="icone" id="fechar-folha" aria-label="Fechar"><i data-icone="fechar"></i></button>
     </header>
     <div class="folha-corpo" id="folha-corpo"></div>

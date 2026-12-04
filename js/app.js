@@ -967,7 +967,7 @@ $('gaveta').querySelector('nav').addEventListener('click', (ev) => {
     else if (acao === 'importar') $('arquivo-backup').click();
     else if (acao === 'compartilhar') compartilharApp();
     else if (acao === 'atualizar') verificarAtualizacao(true);
-    else if (acao === 'ficha') location.href = 'ficha/index.html';   // o app da ficha, na pasta ficha/
+    else if (acao === 'ficha') irParaApp('ficha/index.html');   // o app da ficha, na pasta ficha/
   };
   voltar();
 });
@@ -2432,3 +2432,13 @@ mostrarAba(config.aba);
 desenharCombate();
 desenharAtalhos();
 atualizarPrevia();
+
+// Ir para o outro app (rolador ⇄ ficha): se viemos de lá, volta no histórico em vez de
+// empilhar mais uma página (assim o botão voltar do Android não fica indo e vindo).
+function irParaApp(url) {
+  try {
+    const alvo = new URL(url, location.href).pathname;
+    if (document.referrer && new URL(document.referrer).pathname === alvo && history.length > 1) { history.back(); return; }
+  } catch { /* endereço estranho: abre normal */ }
+  location.href = url;
+}

@@ -10,7 +10,9 @@ function dialogo(titulo, montar, botoes) {
     const fundo = el('div', 'dialogo-fundo');
     const caixa = el('div', 'dialogo');
     caixa.setAttribute('role', 'dialog');
-    if (titulo) caixa.append(el('h2', '', titulo));
+    caixa.setAttribute('aria-modal', 'true');
+    const h = titulo ? el('h2', '', titulo) : null;
+    if (h) { h.id = 'dlg-' + Math.random().toString(36).slice(2, 8); h.tabIndex = -1; caixa.setAttribute('aria-labelledby', h.id); caixa.append(h); }
     const corpo = el('div', 'dialogo-corpo');
     const ctx = { valor: null, corpo, botoes: {} };
     const fechar = (valor) => { resultado = valor; voltar(); };
@@ -36,6 +38,10 @@ function dialogo(titulo, montar, botoes) {
     const aberto = performance.now();
     fundo.addEventListener('click', (ev) => { if (ev.target === fundo && performance.now() - aberto > 350) fechar(null); });
     abrirCamada(() => { fundo.remove(); resolve(resultado); });
+    // O foco vai para o diálogo (o Tab não anda mais pela página de trás).
+    // (no título, não num campo: no celular isso abriria o teclado sozinho)
+    const foco = caixa.contains(document.activeElement) ? null : h || rodape.lastElementChild;
+    if (foco) try { foco.focus({ preventScroll: true }); } catch { /* sem foco */ }
   });
 }
 

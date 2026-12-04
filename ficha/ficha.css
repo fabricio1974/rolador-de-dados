@@ -969,3 +969,14 @@ body.com-rolagem .snackbar { bottom: calc(var(--altura-rolagem, 160px) + 20px + 
   .arma-baixo span { min-width: 14vw; }
   .arma-baixo span + span { min-width: 22vw; max-width: 40vw; }
 }
+/* v10c: títulos que recebem foco (acessibilidade) sem contorno; links compridos quebram */
+[tabindex="-1"]:focus { outline: none; }
+.folha-corpo p, .dialogo-corpo p { overflow-wrap: break-word; }
+.snackbar button { min-height: 40px; }
+/* contraste (fundo preto da página e magia não preparada) */
+.magia.nao-preparada { color: #f2f2f2; }
+.conta-magias { color: #b8b8b8; }
+.conta-magias b { color: #fff; }
+.conta-magias .passou b { color: #ff8a80; }
+.estrela-magia { color: #8a5a00; }
+.magia.nao-preparada .estrela-magia { color: #ffd54f; }

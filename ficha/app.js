@@ -119,21 +119,30 @@ function comDesfazer(mensagem, mudar, aoDesfazer) {
 // navegador; assim o botão voltar do Android fecha a janela em vez de sair do app.
 const camadas = [];
 let depoisDeVoltar = null;
+const focosAntes = [];   // o botão que abriu cada camada recebe o foco de volta ao fechar
 function abrirCamada(fechar) {
   if (typeof cancelarGesto === 'function') cancelarGesto();
+  focosAntes[camadas.length] = document.activeElement;
   camadas.push(fechar);
   history.pushState({ camada: camadas.length }, '');
 }
 const voltar = () => history.back();
 // Toque duplo num botão que fecha a janela: o segundo toque não vale no que estava embaixo.
-let semCliqueAte = 0;
+// Só vale para toques de verdade (não para cliques feitos pelo código, como baixar o arquivo)
+// e só no que já estava aberto embaixo: uma janela nova (mais camadas) recebe o toque normal.
+let semCliqueAte = 0, camadasAoFechar = 0;
 document.addEventListener('click', (ev) => {
-  if (performance.now() < semCliqueAte && !ev.target.closest('.dialogo-fundo, .snackbar')) { ev.stopPropagation(); ev.preventDefault(); }
+  if (!ev.isTrusted || performance.now() >= semCliqueAte || camadas.length > camadasAoFechar) return;
+  if (ev.target.closest('.snackbar, #rolagem')) return;
+  ev.stopPropagation(); ev.preventDefault();
 }, true);
 window.addEventListener('popstate', (ev) => {
   const nivel = (ev.state && ev.state.camada) || 0;
-  if (camadas.length > nivel) semCliqueAte = performance.now() + 320;
+  if (camadas.length > nivel) { semCliqueAte = performance.now() + 250; camadasAoFechar = nivel; }
   while (camadas.length > nivel) camadas.pop()();
+  const foco = focosAntes[camadas.length];
+  focosAntes.length = camadas.length;
+  if (foco && foco.isConnected && foco.focus) try { foco.focus({ preventScroll: true }); } catch { /* sem foco */ }
   if (depoisDeVoltar) { const f = depoisDeVoltar; depoisDeVoltar = null; f(); }
 });
 if (history.state && history.state.camada > 0) history.go(-history.state.camada);
@@ -249,6 +258,7 @@ paginas.addEventListener('click', (ev) => {
 }, true);
 // Setas do teclado (no computador) também passam as páginas.
 document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape' && camadas.length) { ev.preventDefault(); voltar(); return; }   // Esc fecha a janela de cima
   if (camadas.length || /input|textarea|select/i.test(document.activeElement.tagName)) return;
   if (ev.key === 'ArrowRight') irParaPagina(paginaIdx + 1);
   if (ev.key === 'ArrowLeft') irParaPagina(paginaIdx - 1);
@@ -435,6 +445,7 @@ function abrirFolha(titulo, montar) {
   }
   corpo.scrollTop = 0;
   const primeiro = corpo.querySelector('[data-foco]');
+  if (!primeiro) $('folha-titulo').focus({ preventScroll: true });   // leitor de tela começa pela folha
   if (primeiro) setTimeout(() => { primeiro.focus(); if (primeiro.select) primeiro.select(); }, 60);
 }
 // Fecha a folha (se aberta) e depois faz "depois".
@@ -840,6 +851,8 @@ function desenharDetalhes() {
     const h = el('h3', '', titulo);
     // "▾" abre a lista do SRD (espécies, antecedentes); dá para escrever à mão também.
     if (escolher) { const b = el('button', 'escolher', '▾'); b.type = 'button'; b.setAttribute('aria-label', 'Escolher ' + titulo); b.addEventListener('click', escolher); h.append(b); }
+    // Leitor de tela: o campo leva o nome do cartão.
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(conteudo.tagName) && !conteudo.getAttribute('aria-label')) conteudo.setAttribute('aria-label', titulo);
     c.append(h, conteudo);
     return c;
   };
@@ -1252,7 +1265,7 @@ function folhaSobre() {
   abrirFolha('Sobre', (corpo) => {
     corpo.append(dica(`Ficha de Personagem · versão ${VERSAO_FICHA}. Regras do D&D 2024 (5.5). Os dados usam o mesmo rolador do app Rolador de Dados, com sorteio criptográfico.`),
       dica('Classes, magias, espécies, antecedentes, talentos, armas e armaduras: tradução para o português do System Reference Document 5.2.1 ("SRD 5.2.1"), da Wizards of the Coast LLC, disponível em https://www.dndbeyond.com/srd, sob a licença Creative Commons Atribuição 4.0 Internacional (https://creativecommons.org/licenses/by/4.0/legalcode). A tradução não é oficial.'),
-      linhaBotoes(botaoFolha('Abrir o Rolador de Dados', 'principal', () => { location.href = '../index.html'; })));
+      linhaBotoes(botaoFolha('Abrir o Rolador de Dados', 'principal', () => irParaApp('../index.html'))));
   });
 }
 
@@ -1266,10 +1279,20 @@ $('menu').addEventListener('click', (ev) => {
   const acoes = {
     nivel: subirDeNivel, descanso: folhaDescanso, exportar: folhaExportar,
     importar: () => $('arquivo-importar').click(), restaurar: folhaRestaurar,
-    rolador: () => { location.href = '../index.html'; }, ajuda: folhaAjuda, sobre: folhaSobre,
+    rolador: () => irParaApp('../index.html'), ajuda: folhaAjuda, sobre: folhaSobre,
   };
   depoisDeVoltar = b ? acoes[b.dataset.menu] : null;
   voltar();
 });
 $('abrir-personagens').addEventListener('click', () => dialogoPersonagens());   // fica em dialogos.js
 $('apagar-personagem').addEventListener('click', apagarPersonagem);
+
+// Ir para o outro app (rolador ⇄ ficha): se viemos de lá, volta no histórico em vez de
+// empilhar mais uma página (assim o botão voltar do Android não fica indo e vindo).
+function irParaApp(url) {
+  try {
+    const alvo = new URL(url, location.href).pathname;
+    if (document.referrer && new URL(document.referrer).pathname === alvo && history.length > 1) { history.back(); return; }
+  } catch { /* endereço estranho: abre normal */ }
+  location.href = url;
+}
