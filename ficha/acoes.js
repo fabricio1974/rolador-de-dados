@@ -36,6 +36,7 @@ function tempoDaMagia(m) {
 // Tipo de ação de uma característica: o que a lista diz (subclasses extras) ou o texto dela.
 function acaoDaCaracteristica(c) {
   for (const cl of D5.classes) for (const s of (cl.subclasses || [])) {
+    if (s.nome === c.nome) return '';               // o resumo da subclasse não é uma ação
     const x = s.caracteristicas.find(f => f.nome === c.nome && f.acao !== undefined);
     if (x) return x.acao;
   }
@@ -50,11 +51,11 @@ const temPortento = () => p.caracteristicas.some(c => semAcento(c.nome) === 'por
 // Rola os d20 do Portento (3 com Portento Maior) e guarda na ficha.
 function rolarPortento() {
   const n = p.caracteristicas.some(c => semAcento(c.nome) === 'portento maior') ? 3 : 2;
-  const rol = rolarExpr('Portento', `${n}d20`);
-  if (!rol) return;
-  p.portento = rol.partes[0].res.linhas[0].grupos[0].map(d => ({ valor: d.valor, usado: false }));
+  // Cada d20 vale sozinho (não é soma nem tem Vantagem): rola e mostra os valores guardados.
+  p.portento = Array.from({ length: n }, () => ({ valor: rolarDadoCripto(20), usado: false }));
   salvar();
   desenhar();
+  avisar(`Portento: ${p.portento.map(v => v.valor).join(', ')} (na página Ações)`);
 }
 
 function desenharAcoes() {
@@ -112,6 +113,8 @@ function desenharAcoes() {
     pg.append(caixa);
   }
 
+  const faixa = faixaEfeitos();
+  if (faixa) pg.append(faixa);
   const mago = caixaDoMago();
   if (mago) pg.append(mago);
 

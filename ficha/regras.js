@@ -88,8 +88,11 @@ const TIPOS_ARMADURA = [
 const maxDestreza = (tipo) => (TIPOS_ARMADURA.find(t => t[0] === tipo) || TIPOS_ARMADURA[0])[2];
 function classeArmaduraDe(p) {
   const a = p.armadura;
-  return a.base + a.escudo + Math.min(modDe(p, 'des'), maxDestreza(a.tipo)) +
-    (a.extra ? modDe(p, a.extra) : 0) + a.mod;
+  // Armadura Arcana (sem armadura: base 13) e Escudo Arcano (+5) ligados na ficha.
+  const ef = p.efeitos || {};
+  const base = ef.armaduraArcana && a.tipo === 'nenhuma' ? Math.max(a.base, 13) : a.base;
+  return base + a.escudo + Math.min(modDe(p, 'des'), maxDestreza(a.tipo)) +
+    (a.extra ? modDe(p, a.extra) : 0) + a.mod + (ef.escudoArcano ? 5 : 0);
 }
 // Deslocamento: andar, voo, natação, escalada e escavação (base + modificador, em metros).
 const TIPOS_DESLOCAMENTO = [['andar', 'Andar'], ['voo', 'Voo'], ['natacao', 'Natação'], ['escavacao', 'Escavação'], ['escalada', 'Escalada']];
@@ -159,9 +162,32 @@ function espacosPorTipo(p, dados) {
   return r;
 }
 // O que rolar ao tocar em "Rolar" numa magia (vazio = nada para rolar).
-function exprMagia(p, m) {
+// Magia num espaço maior: lê "Usando um Espaço de Magia de Nível Superior" da descrição e soma
+// os dados ("aumenta em 1d6 por nível acima do 3") ou os dardos/raios ("um dardo a mais").
+function escalarEspaco(r, descricao, niveis) {
+  if (!r || niveis <= 0) return r;
+  const par = (String(descricao || '').split(/Usando um Espaço de Magia de Nível Superior\.?/)[1] || '').split('\n')[0];
+  if (!par) return r;
+  if (/(dardo|raio|feixe|criatura|alvo) a mais|(dardo|raio) adicional/.test(par) && /^\D*?(\d+)×/.test(r)) {
+    return r.replace(/(\d+)×/, (_, n) => `${Number(n) + niveis}×`);
+  }
+  const d = par.match(/aumenta(?:m)? em (\d+)d(\d+)/);
+  if (!d) return r;
+  const [, qtd, faces] = d.map(Number);
+  const todos = /dois danos|os danos|ambos/.test(par);
+  let feito = false;
+  return r.split(';').map(parte => {
+    if (feito && !todos) return parte;
+    const re = new RegExp(`(\\d+)d${faces}(?!\\d)`);
+    if (!re.test(parte)) return parte;
+    feito = true;
+    return parte.replace(re, (_, n) => `${Number(n) + qtd * niveis}d${faces}`);
+  }).join(';');
+}
+function exprMagia(p, m, nivelEspaco = 0, descricao = '') {
   let r = m.rolagem.trim();
   if (m.nivel === 0 && m.escala) r = escalarDados(r, escalaTruque(p.nivel));
+  if (m.nivel > 0 && nivelEspaco > m.nivel) r = escalarEspaco(r, descricao, nivelEspaco - m.nivel);
   if (m.somarMod && r) {
     const mod = modDe(p, p.conjuracao.atributo);
     r = r.split(';').map((parte, i) => (i === 0 ? parte + comSinal(mod) : parte)).join(';');
@@ -266,7 +292,7 @@ function descansoLongo(p) {
   for (const [n, e] of Object.entries(p.espacos)) espacos[n] = { ...e, usados: 0 };
   return { ...p, pv: p.pvMax, pvTemp: 0, classes: p.classes.map(c => ({ ...c, gastos: 0 })), espacos, recursos: descansarRecursos(p.recursos, true),
     magias: (p.magias || []).map(m => (m.livreUsada ? { ...m, livreUsada: false } : m)),
-    recuperacaoArcanaUsada: false, terceiroOlho: { ativo: '', usado: false } };
+    recuperacaoArcanaUsada: false, terceiroOlho: { ativo: '', usado: false }, concentracao: '', efeitos: { armaduraArcana: false, escudoArcano: false } };
 }
 // Ganho de PV ao subir de nível: média do dado de vida (arredondada para cima) + CON.
 const mediaDadoVida = (d) => d / 2 + 1;
@@ -415,7 +441,7 @@ function limparPersonagem(x) {
   for (const t of [...TEXTOS, ...TEXTOS_FINAIS]) textos[t.id] = texto(x.textos && x.textos[t.id], 20000);
   // Classe de Armadura: fichas antigas tinham só o número (vira "Nenhuma" + modificador).
   const des = modificador(atributos.des);
-  const arm = x.armadura && typeof x.armadura === 'object' ? x.armadura : { mod: inteiro(x.ca, 10, 0, 50) - 10 - des };
+  const arm = x.armadura && typeof x.armadura === 'object' ? x.armadura : x.ca !== undefined ? { mod: inteiro(x.ca, 10, 0, 50) - 10 - des } : {};
   const armadura = {
     base: inteiro(arm.base, 10, 0, 30),
     escudo: inteiro(arm.escudo, 0, 0, 10),
@@ -480,6 +506,9 @@ function limparPersonagem(x) {
     magias: Array.isArray(x.magias) ? x.magias.slice(0, 400).map(limparMagia) : [],
     // Mago: Recuperação Arcana usada (volta no descanso longo) e o Terceiro Olho do Adivinho.
     recuperacaoArcanaUsada: x.recuperacaoArcanaUsada === true,
+    // Magia em que está concentrado e efeitos ligados (Armadura Arcana, Escudo Arcano).
+    concentracao: texto(x.concentracao, 80),
+    efeitos: { armaduraArcana: !!(x.efeitos && x.efeitos.armaduraArcana === true), escudoArcano: !!(x.efeitos && x.efeitos.escudoArcano === true) },
     terceiroOlho: {
       ativo: ['escuro', 'idiomas', 'invisibilidade'].includes(x.terceiroOlho && x.terceiroOlho.ativo) ? x.terceiroOlho.ativo : '',
       usado: !!(x.terceiroOlho && x.terceiroOlho.usado === true),
@@ -561,7 +590,7 @@ if (typeof module !== 'undefined') {
     bonusAtaque, exprDano, ataqueMagia, cdMagia, exprMagia, TIPOS_ESPACOS, espacosPorTipo,
     TIPOS_ARMADURA, maxDestreza, classeArmaduraDe, TIPOS_DESLOCAMENTO, deslocamentoDe, metros, lerMetros,
     restanteRecurso, textoRecurso, descansarRecursos, limparRecurso, CATEGORIAS_ITEM, MAX_SINTONIZADOS, limparItem, sintonizados,
-    nivelTotal, textoDadosDeVida, classeENivelDe, acharClasse, ESPACOS_COMPLETO, espacosDasClasses, aplicarEspacos,
+    nivelTotal, textoDadosDeVida, classeENivelDe, acharClasse, ESPACOS_COMPLETO, escalarEspaco, espacosDasClasses, aplicarEspacos,
     ganhaAumento, aplicarAumento, escalaTruque, escalarDados, sofrerDano, curar, dadosDeVidaRestantes, descansoLongo,
     mediaDadoVida, ganhoDeNivel, novoPersonagem, limparPersonagem, limparAtaque, limparMagia, exemploPandora, lerImportacao,
   };

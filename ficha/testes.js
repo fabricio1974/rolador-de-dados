@@ -237,5 +237,20 @@ teste('dados do SRD em português: completos e coerentes', () => {
   assert.strictEqual(bruxo.conjuracao.tipo, 'pacto');
 });
 
+teste('magia em espaço maior soma dados; CA nova e efeitos', () => {
+  const D = require('./dados5e.js');
+  const m = (en) => D.magias.find(x => x.en === en);
+  assert.strictEqual(R.escalarEspaco(m('Fireball').rolagem, m('Fireball').descricao, 2), 'Dano: 10d6');
+  assert.strictEqual(R.escalarEspaco(m('Magic Missile').rolagem, m('Magic Missile').descricao, 2), 'Dano: 5×(1d4+1)');
+  assert.strictEqual(R.escalarEspaco('Dano: 8d6', m('Fireball').descricao, 0), 'Dano: 8d6');
+  const p = R.limparPersonagem({ nome: 'x', atributos: { des: 14 } });
+  assert.strictEqual(R.classeArmaduraDe(p), 12);                     // ficha nova: 10 + Des
+  p.efeitos.armaduraArcana = true;
+  assert.strictEqual(R.classeArmaduraDe(p), 15);
+  p.efeitos.escudoArcano = true;
+  assert.strictEqual(R.classeArmaduraDe(p), 20);
+  assert.deepStrictEqual(R.descansoLongo(p).efeitos, { armaduraArcana: false, escudoArcano: false });
+});
+
 console.log(`\n${passaram} passaram, ${falharam} falharam.`);
 if (falharam) process.exit(1);

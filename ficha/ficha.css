@@ -930,3 +930,9 @@ body.com-selecao .snackbar { bottom: calc(76px + var(--seg-baixo)); }
 }
 .linha-mago.ativo small { color: #2e7d32; font-weight: 600; }
 @media (max-width: 380px) { .nivel-magia { margin-left: 14px; margin-right: 14px; } }
+/* v9c: mensagem acima do painel de rolagem (não cobre "Rolar de novo"); faixa de efeitos ativos */
+body.com-rolagem .snackbar { bottom: calc(var(--altura-rolagem, 160px) + 20px + var(--seg-baixo)); }
+.faixa-efeitos { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 12px 0; }
+.efeito-ativo { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 16px; border: 1px solid #9fc5d0; background: #e8f2f4; color: #1f4a56; font: inherit; font-size: .82rem; max-width: 100%; }
+.efeito-ativo span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.efeito-ativo b { color: #666; }

@@ -597,6 +597,8 @@ function desenharPrincipal() {
     botao('pilula-nome classe', [el('span', 'encaixar', classeENivel())], () => editarClasse()),
   );
   pg.append(linha);
+  const faixaP = faixaEfeitos();
+  if (faixaP) pg.append(faixaP);
 
   const trio = el('div', 'trio');
   const ini = iniciativa(p);
@@ -749,6 +751,8 @@ function desenharMagias() {
     caixaNumero('caixa-roxa', 'CD', cdMagia(p), editarConjuracao, editarConjuracao),
   );
   pg.append(caixas);
+  const faixaM = faixaEfeitos();
+  if (faixaM) pg.append(faixaM);
   const info = infoMagias();
   if (info.truquesMax || info.preparadasMax) {
     const conta = el('div', 'conta-magias');
@@ -901,6 +905,7 @@ function folhaPV() {
             : p.pv === 0 ? `−${n} PV · Já em 0 PV: 1 falha na salvaguarda contra a morte (2 se for crítico)`
             : p.pv + p.pvTemp - n <= 0 ? `−${n} PV · 0 PV: Inconsciente` : `−${n} PV`;
           comDesfazer(msg, () => { Object.assign(p, sofrerDano(p, n)); });
+          lembrarConcentracao(n);
         } else if (tipo === 'cura') comDesfazer(`+${n} PV`, () => { p.pv = curar(p, n); });
         else comDesfazer(`${Math.max(n, p.pvTemp)} PV temporários`, () => { p.pvTemp = Math.max(p.pvTemp, n); });
       });

@@ -70,7 +70,11 @@ function escolherVariasMagias({ titulo, texto, qtd, filtro }) {
     corpo.append(conta);
     listaComBusca(corpo, itens, (n) => `Buscar entre ${n} magias`);
     atualizar();
-  }, [{ texto: 'Pular', valor: [] }, { id: 'ok', texto: 'Adicionar', valor: () => [...marcadas] }]).then(r => r || []);
+  }, [{ texto: 'Pular', valor: [] }, { id: 'ok', texto: 'Adicionar', valor: () => [...marcadas] }]).then(r => {
+    r = r || [];
+    magiasPuladas += Math.max(0, Math.min(qtd, opcoes.length) - r.length);
+    return r;
+  });
 }
 
 // Põe as magias na ficha. Preparadas até o limite; as do grimório além disso ficam só no livro.
@@ -89,7 +93,14 @@ function adicionarMagias(lista, { gratis = false, classe = '' } = {}) {
 }
 
 // ---------- Magias novas ao criar (nível 1) e ao subir de nível ----------
+// Escolhas puladas (Voltar/Pular): avisa no fim quantas magias ainda faltam.
+let magiasPuladas = 0;
 async function escolherMagiasDoNivel(classeId, nivelClasse) {
+  magiasPuladas = 0;
+  await escolherMagiasDoNivelSem(classeId, nivelClasse);
+  if (magiasPuladas) avisar(`Ficaram ${magiasPuladas} magia(s) por escolher: use o + na página Magias.`);
+}
+async function escolherMagiasDoNivelSem(classeId, nivelClasse) {
   const d = classeDoSRD(classeId);
   if (!d || !d.conjuracao) return;
   const conj = d.conjuracao;
@@ -217,8 +228,14 @@ function caixaSelecaoSimples(texto, ligado, aoMudar) {
 // ---------- Lançar: escolher o espaço, Assinatura/Maestria, Ritual, Adivinhação Especialista ----------
 async function lancarMagia(i, modo = 'espaco') {
   const m = p.magias[i];
-  const expr = exprMagia(p, m);
-  const rolar = () => { if (expr) rolarExpr(m.nome, expr, () => editarMagia(i)); };
+  const ref = refDaMagia(m);
+  // Roda no nível do espaço usado (mais dados em espaço maior).
+  const rolar = (nivelEspaco = m.nivel) => {
+    const expr = exprMagia(p, m, nivelEspaco, ref ? ref.descricao : '');
+    if (expr) rolarExpr(nivelEspaco > m.nivel ? `${m.nome} (${nivelEspaco}º)` : m.nome, expr, () => editarMagia(i));
+  };
+  if (!(await confirmarConcentracao(m, ref))) return;
+  ligarEfeitoDaMagia(ref);
   if (modo === 'ritual') { avisar(`${m.nome} como Ritual: +10 minutos, sem gastar espaço.`); rolar(); return; }
   if (modo === 'maestria') { avisar(`${m.nome} (Maestria em Magia): sem gastar espaço.`); rolar(); return; }
   if (modo === 'assinatura' || modo === 'gratis') {
@@ -243,7 +260,7 @@ async function lancarMagia(i, modo = 'espaco') {
   }
   const esp = p.espacos[nivel];
   comDesfazer(`${m.nome}: espaço de ${ORDINAIS[nivel]} gasto`, () => { esp.usados += 1; });
-  rolar();
+  rolar(nivel);
   // O diálogo da Adivinhação Especialista esconde o Desfazer: um novo, que volta os dois, aparece depois.
   if (await adivinhacaoEspecialista(m, nivel)) {
     avisar(`${m.nome} lançada`, 'Desfazer', () => {
@@ -576,4 +593,95 @@ function trechoDaOpcao(texto, opcoes, escolhida) {
   const comeco = Math.min(...posicoes);
   const fim = Math.min(...posicoes.filter(x => x > ini), texto.length);
   return (texto.slice(0, comeco).trim() + '\n\n' + texto.slice(ini, fim).trim()).trim();
+}
+
+// ---------- Concentração e efeitos na CA ----------
+// Lançar outra magia de Concentração encerra a anterior (pergunta antes).
+async function confirmarConcentracao(m, ref) {
+  if (!ref || !ref.concentracao) return true;
+  if (p.concentracao && p.concentracao !== m.nome) {
+    const ok = await dialogo('Concentração', (corpo) => corpo.append(el('p', 'dialogo-dica',
+      `Você está concentrado em ${p.concentracao}. Lançar ${m.nome} encerra ${p.concentracao}.`)),
+    [{ texto: 'Cancelar', valor: false }, { texto: 'Lançar', valor: true }]);
+    if (!ok) return false;
+  }
+  p.concentracao = m.nome;
+  salvar(); desenhar();
+  return true;
+}
+function ligarEfeitoDaMagia(ref) {
+  if (!ref) return;
+  if (ref.en === 'Mage Armor') p.efeitos.armaduraArcana = true;
+  else if (ref.en === 'Shield') p.efeitos.escudoArcano = true;
+  else return;
+  salvar(); desenhar();
+}
+// Faixa com o que está ativo (Concentração, Armadura Arcana, Escudo): tocar no ✕ encerra.
+function faixaEfeitos() {
+  const itens = [];
+  if (p.concentracao) itens.push([`Concentrando: ${p.concentracao}`, () => { p.concentracao = ''; }]);
+  if (p.efeitos.armaduraArcana) itens.push(['Armadura Arcana (CA 13 + Des)', () => { p.efeitos.armaduraArcana = false; }]);
+  if (p.efeitos.escudoArcano) itens.push(['Escudo Arcano (+5 CA)', () => { p.efeitos.escudoArcano = false; }]);
+  if (!itens.length) return null;
+  const faixa = el('div', 'faixa-efeitos');
+  for (const [texto, encerrar] of itens) {
+    const b = el('button', 'efeito-ativo');
+    b.type = 'button';
+    b.append(el('span', '', texto), el('b', '', '✕'));
+    b.setAttribute('aria-label', 'Encerrar ' + texto);
+    b.addEventListener('click', () => comDesfazer(`${texto}: encerrado`, encerrar));
+    faixa.append(b);
+  }
+  return faixa;
+}
+// Dano com Concentração: lembra a salvaguarda de Constituição (CD 10 ou metade do dano, até 30).
+function lembrarConcentracao(dano) {
+  if (!p.concentracao || dano <= 0) return;
+  const cd = Math.min(30, Math.max(10, Math.floor(dano / 2)));
+  setTimeout(() => avisar(`Concentração (${p.concentracao}): salvaguarda de Constituição CD ${cd}`, 'Rolar',
+    () => rolarExpr(`Concentração CD ${cd}`, '1d20' + comSinal(salvaguarda(p, 'con')))), 2600);
+}
+
+// ---------- Equipamento inicial: "Escolha A ou B: (A) ...; ou (B) N PO" vira itens e moedas ----------
+function lerEquipamento(texto) {
+  const m = String(texto || '').match(/\(A\)\s*(.+?);\s*ou\s*\(B\)\s*(\d+)\s*PO/);
+  if (!m) return null;
+  const partes = m[1].replace(/ e (\d+ PO)$/, ', $1').split(/,\s*(?![^()]*\))/).map(s => s.trim()).filter(Boolean);
+  const itens = [];
+  let po = 0;
+  for (const s of partes) {
+    const ouro = s.match(/^(\d+)\s*PO$/);
+    if (ouro) { po += Number(ouro[1]); continue; }
+    const q = s.match(/^(\d+)\s+(.+)$/);
+    let nome = q ? q[2] : s, qtd = q ? Number(q[1]) : 1;
+    // Plural simples de volta ao singular para achar na lista ("2 Adagas" → Adaga).
+    const arma = D5.armas.find(a => semAcento(a.nome) === semAcento(nome) || semAcento(a.nome) + 's' === semAcento(nome));
+    if (arma) nome = arma.nome;
+    const armadura = D5.armaduras.find(a => semAcento(a.nome) === semAcento(nome));
+    itens.push({ nome, qtd, categoria: arma ? 'armas' : armadura ? 'armaduras' : /ferramenta|suprimentos|kit|instrumento|jogo/i.test(nome) ? 'ferramentas' : 'diversos', arma });
+  }
+  return { itens, po, ouroB: Number(m[2]) };
+}
+async function escolherEquipamentoInicial(fontes) {
+  const opcoes = fontes.map(([nome, texto]) => [nome, lerEquipamento(texto)]).filter(([, e]) => e);
+  if (!opcoes.length) return;
+  const r = await dialogo('Equipamento inicial', (corpo, ctx) => {
+    ctx.valor = {};
+    corpo.append(el('p', 'dialogo-dica', 'Escolha A (itens) ou B (só ouro) para cada um. Os itens vão para o inventário e as armas para Ataques.'));
+    for (const [nome, e] of opcoes) {
+      ctx.valor[nome] = 'A';
+      corpo.append(el('h3', 'sub-titulo', nome));
+      corpo.append(radios([['A', 'A: ' + e.itens.map(i => (i.qtd > 1 ? i.qtd + ' ' : '') + i.nome).join(', ') + (e.po ? `, ${e.po} PO` : '')], ['B', `B: ${e.ouroB} PO`]], 'A', (v) => { ctx.valor[nome] = v; }));
+    }
+  }, [{ texto: 'Depois', valor: null }, { texto: 'Aplicar', valor: (ctx) => ctx.valor }]);
+  if (!r) return;
+  for (const [nome, e] of opcoes) {
+    if (r[nome] === 'B') { p.moedas.po += e.ouroB; continue; }
+    p.moedas.po += e.po;
+    for (const it of e.itens) {
+      p.equipamentos.push(limparItem({ nome: it.nome, qtd: it.qtd, categoria: it.categoria }));
+      if (it.arma && !p.ataques.some(a => a.nome === it.arma.nome)) p.ataques.push(limparAtaque(armaParaFicha(it.arma)));
+    }
+  }
+  salvar(); desenhar();
 }

@@ -333,6 +333,7 @@ function criarPersonagem(e) {
   irParaPagina(0);
   avisar(`${p.nome} criado!`);
   (async () => {
+    await escolherEquipamentoInicial([[classe.nome, classe.equipamento], [ant.nome, ant.equipamento]]);
     await escolherEstiloSeGanhou(p.caracteristicas, classe.id);   // Guerreiro: escolhe o Estilo de Luta agora
     await escolherMagiasDoNivel(classe.id, 1);                    // truques e magias (Mago: grimório com 6)
     await aoGanharTalento(talento);                               // Iniciado em Magia, Habilidoso, Robusto...

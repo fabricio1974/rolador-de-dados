@@ -351,7 +351,10 @@ function caracteristicasDoNivel(dados, nivel, subclasse) {
     }
     if (/^Subclasse de/i.test(c.nome) && subclasse) {
       // Subclasse conhecida: o texto é o resumo dela (não o texto genérico da classe).
-      lista.push({ nome: subclasse, descricao: sub ? sub.caracteristicas.map(f => `Nível ${f.nivel} — ${f.nome}: ${f.descricao}`).join('\n\n') : c.descricao });
+      // Só o índice (cada característica entra separada, com o texto, no nível dela).
+      const niveis = sub ? [...new Set(sub.caracteristicas.map(f => f.nivel))] : [];
+      lista.push({ nome: subclasse, descricao: sub ? `Subclasse de ${dados.nome}. Características (cada uma aparece separada, com o texto, quando você chega ao nível):\n` +
+        niveis.map(n => `Nível ${n}: ${sub.caracteristicas.filter(f => f.nivel === n).map(f => f.nome).join(', ')}`).join('\n') : c.descricao });
       if (sub) lista.push(...sub.caracteristicas.filter(s => s.nivel === nivel));
       continue;
     }
