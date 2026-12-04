@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '8';
+const VERSAO_FICHA = '9';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -269,7 +269,13 @@ for (const b of $('abas').querySelectorAll('[data-grupo]')) {
     irParaPagina(alvo, Math.abs(distanciaPagina(alvo)) <= 1);
   });
 }
-$('abrir-rolador').addEventListener('click', () => irParaApp('../index.html'));
+// APK só da Ficha (scripts/copiar-ficha.js marca <html data-sozinha="1">): sem o Rolador junto,
+// então sai o botão d20 e o atalho do menu.
+const FICHA_SOZINHA = document.documentElement.dataset.sozinha === '1';
+if (FICHA_SOZINHA) {
+  $('abrir-rolador').remove();
+  document.querySelectorAll('[data-menu="rolador"]').forEach(b => b.remove());
+} else $('abrir-rolador').addEventListener('click', () => irParaApp('../index.html'));
 // O aviso (snackbar) e a barra de seleção da Galeria ficam logo acima da barra de baixo:
 // mede a altura de verdade (muda com o tamanho da letra do celular e a barra de gestos).
 new ResizeObserver(() => document.documentElement.style.setProperty('--altura-abas', $('abas').offsetHeight + 'px')).observe($('abas'));
@@ -1320,7 +1326,8 @@ function folhaAjuda() {
   abrirFolha('Ajuda', (corpo) => {
     const ajuda = el('div', 'ajuda');
     const secao = (t, ...ps) => { ajuda.append(el('h3', '', t)); for (const x of ps) ajuda.append(el('p', '', x)); };
-    secao('Só consulta', 'A ficha não rola dados: role no Rolador de Dados (o botão d20 no meio da barra de baixo) ou na mesa, e anote aqui o que precisar (PV, Dados de Vida, Presságios).');
+    secao('Só consulta', FICHA_SOZINHA ? 'A ficha não rola dados: role na mesa (ou num app de dados) e anote aqui o que precisar (PV, Dados de Vida, Presságios).'
+      : 'A ficha não rola dados: role no Rolador de Dados (o botão d20 no meio da barra de baixo) ou na mesa, e anote aqui o que precisar (PV, Dados de Vida, Presságios).');
     secao('Abas', 'Barra de baixo: Ficha, Combate, Magias e Diário. Os botões no topo trocam a parte da aba (Resumo e Perícias; Ataques e Ações; Detalhes, Equipamento e Galeria). Arrastar para o lado também passa de uma para a outra.');
     secao('Tocar e segurar', 'Tocar num número, atributo, perícia ou arma abre a edição dele. Tocar no nome da personagem (lá em cima) troca o nome.');
     secao('Resumo', 'Toque no anel de PV para Dano, Cura e PV temporários. Embaixo: Deslocamento, Proficiência e Dados de Vida (gaste no descanso curto: role o dado e digite quanto curou). Na tabela de atributos, ● na coluna Salv. = proficiente na salvaguarda.');
@@ -1339,9 +1346,9 @@ function folhaAjuda() {
 }
 function folhaSobre() {
   abrirFolha('Sobre', (corpo) => {
-    corpo.append(dica(`Ficha de Personagem · versão ${VERSAO_FICHA}. Regras do D&D 2024 (5.5). A ficha é só de consulta: os dados são rolados no app Rolador de Dados.`),
+    corpo.append(dica(`Ficha de Personagem · versão ${VERSAO_FICHA}. Regras do D&D 2024 (5.5). A ficha é só de consulta: os dados são rolados na mesa${FICHA_SOZINHA ? '' : ' ou no Rolador de Dados'}.`),
       dica('Classes, magias, espécies, antecedentes, talentos, armas e armaduras: tradução para o português do System Reference Document 5.2.1 ("SRD 5.2.1"), da Wizards of the Coast LLC, disponível em https://www.dndbeyond.com/srd, sob a licença Creative Commons Atribuição 4.0 Internacional (https://creativecommons.org/licenses/by/4.0/legalcode). A tradução não é oficial.'),
-      linhaBotoes(botaoFolha('Abrir o Rolador de Dados', 'principal', () => irParaApp('../index.html'))));
+      FICHA_SOZINHA ? '' : linhaBotoes(botaoFolha('Abrir o Rolador de Dados', 'principal', () => irParaApp('../index.html'))));
   });
 }
 

@@ -385,3 +385,6 @@ body:has(#folha:not([hidden])) .snackbar { bottom: auto; top: calc(var(--seg-top
   .galeria { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
   body:has(#snackbar.visivel) .dialogo-fundo { padding-top: 10px; }
 }
+
+/* APK só da Ficha: sem o botão d20, as abas de baixo ficam em 4 colunas */
+html[data-sozinha="1"] .abas { grid-template-columns: repeat(4, 1fr); }
