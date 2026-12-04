@@ -295,13 +295,14 @@ async function dialogoDadosVida() {
   }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler() }]);
   if (!r) return;
   if (r.salvar) { aplicarEdicao(); return; }
-  // Gastar um dado: rola, cura e oferece Desfazer.
+  // Gastar um dado: o jogador rola (Rolador ou mesa) e digita quanto curou; oferece Desfazer.
   salvar();
   const c = p.classes[r.gastar];
   const antes = structuredClone(p);
-  const rol = rolarExpr('Dado de Vida', `1d${c.dadoVida}${comSinal(con)}`, dialogoDadosVida);
-  if (!rol) return;
-  const cura = Math.max(1, rol.partes[0].res.total);   // mínimo de 1 PV (SRD 5.2.1)
+  const alvo = p;
+  const n = await pedirNumero('Quanto curou?', `Role 1d${c.dadoVida}${comSinal(con)} e digite o total.`, { min: 0, max: c.dadoVida + Math.max(0, con), ok: 'Curar' });
+  if (n === null || p !== alvo) return;
+  const cura = Math.max(1, n);   // mínimo de 1 PV (SRD 5.2.1)
   c.gastos += 1;
   p.pv = curar(p, cura);
   salvar();

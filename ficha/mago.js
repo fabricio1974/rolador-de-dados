@@ -229,11 +229,6 @@ function caixaSelecaoSimples(texto, ligado, aoMudar) {
 async function lancarMagia(i, modo = 'espaco') {
   const m = p.magias[i];
   const ref = refDaMagia(m);
-  // Roda no nível do espaço usado (mais dados em espaço maior).
-  const rolar = (nivelEspaco = m.nivel) => {
-    const expr = exprMagia(p, m, nivelEspaco, ref ? ref.descricao : '');
-    if (expr) rolarExpr(nivelEspaco > m.nivel ? `${m.nome} (${nivelEspaco}º)` : m.nome, expr, () => editarMagia(i));
-  };
   if (!(await confirmarConcentracao(m, ref))) return;
   // Concentração e efeitos (Armadura Arcana, Escudo) só ligam quando a magia é lançada de fato,
   // e entram no mesmo Desfazer.
@@ -241,11 +236,10 @@ async function lancarMagia(i, modo = 'espaco') {
   if (modo === 'ritual' || modo === 'maestria') {
     const msg = modo === 'ritual' ? `${m.nome} como Ritual: +10 minutos, sem gastar espaço.` : `${m.nome} (Maestria em Magia): sem gastar espaço.`;
     if (temEfeito(ref)) comDesfazer(msg, efeitos); else avisar(msg);
-    rolar(); return;
+    return;
   }
   if (modo === 'assinatura' || modo === 'gratis') {
     comDesfazer(modo === 'assinatura' ? `${m.nome} (Assinatura): uso grátis gasto até o próximo descanso` : `${m.nome}: uso sem espaço gasto até o Descanso Longo`, () => { m.livreUsada = true; efeitos(); });
-    rolar();
     return;
   }
   const antes = structuredClone(p);
@@ -268,7 +262,6 @@ async function lancarMagia(i, modo = 'espaco') {
   }
   const esp = p.espacos[nivel];
   comDesfazer(`${m.nome}: espaço de ${ORDINAIS[nivel]} gasto`, () => { esp.usados += 1; efeitos(); });
-  rolar(nivel);
   // O diálogo da Adivinhação Especialista esconde o Desfazer: um novo, que volta os dois, aparece depois.
   if (await adivinhacaoEspecialista(m, nivel)) {
     avisar(`${m.nome} lançada`, 'Desfazer', () => {
@@ -647,8 +640,7 @@ function faixaEfeitos() {
 function lembrarConcentracao(dano) {
   if (!p.concentracao || dano <= 0) return;
   const cd = Math.min(30, Math.max(10, Math.floor(dano / 2)));
-  setTimeout(() => avisar(`Concentração (${p.concentracao}): salvaguarda de Constituição CD ${cd}`, 'Rolar',
-    () => rolarExpr(`Concentração CD ${cd}`, '1d20' + comSinal(salvaguarda(p, 'con')))), 2600);
+  setTimeout(() => avisar(`Concentração (${p.concentracao}): salvaguarda de Constituição CD ${cd} (${comSinal(salvaguarda(p, 'con'))})`), 2600);
 }
 
 // ---------- Equipamento inicial: "Escolha A ou B: (A) ...; ou (B) N PO" vira itens e moedas ----------

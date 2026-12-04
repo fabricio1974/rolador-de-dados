@@ -2,6 +2,24 @@
 // Os diálogos imitam os do Android: cartão branco no meio da tela, botões embaixo.
 'use strict';
 
+// Pede um número (ex.: quanto curou o Dado de Vida que o jogador rolou). null = cancelou.
+async function pedirNumero(titulo, textoDica, { min = 0, max = 999, valor = '', ok = 'OK' } = {}) {
+  const v = await dialogo(titulo, (corpo, ctx) => {
+    if (textoDica) corpo.append(el('p', 'dialogo-dica', textoDica));
+    const i = entrada(valor, 'number', { foco: true, min, max, inputMode: 'numeric' });
+    i.className = 'sublinhado grande';
+    i.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ctx.botoes[ok].click(); });
+    corpo.append(i);
+    ctx.ler = () => {
+      if (String(i.value).trim() === '') { i.focus(); return undefined; }
+      const n = numeroDe(i, NaN);
+      if (!Number.isFinite(n) || n < min || n > max) { avisar(`Digite um número de ${min} a ${max}.`); return undefined; }
+      return n;
+    };
+  }, [{ texto: 'Cancelar', valor: null }, { texto: ok, valor: (ctx) => ctx.ler() }]);
+  return v;
+}
+
 // ---------- Diálogo (devolve uma Promise com o valor do botão; voltar/fora = null) ----------
 function dialogo(titulo, montar, botoes) {
   esconderAviso();
@@ -221,7 +239,7 @@ function dialogoPV(dado) {
     botoes.append(
       b('Máx.', () => { valor.value = dado; }),
       b('Média', () => { valor.value = mediaDadoVida(dado); }),
-      b('Rolar', () => { valor.value = rolarDadoCripto(dado); valor.classList.remove('girou'); void valor.offsetWidth; valor.classList.add('girou'); vibrar(); }));
+      );
     const extras = el('div', 'pv-extras');
     const ex1 = el('label'); ex1.append(conCampo, el('span', '', 'Mod. CON'));
     const ex2 = el('label'); ex2.append(bonus, el('span', '', 'Bônus Extra'));

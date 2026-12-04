@@ -49,19 +49,31 @@ function acaoDaCaracteristica(c) {
 
 const ehPressagio = (nome) => ['portento', 'pressagios'].includes(semAcento(nome));
 const temPortento = () => p.caracteristicas.some(c => ehPressagio(c.nome));
-// Rola os d20 dos Presságios (3 com Presságios Maiores) e guarda na ficha.
-// Só rola e guarda os d20 (quem chama salva); devolve o texto com os valores.
-function gerarPortento() {
-  const n = p.caracteristicas.some(c => ['portento maior', 'pressagios maiores'].includes(semAcento(c.nome))) ? 3 : 2;
-  // Cada d20 vale sozinho (não é soma nem tem Vantagem).
-  p.portento = Array.from({ length: n }, () => ({ valor: rolarDadoCripto(20), usado: false }));
-  return `Presságios: ${p.portento.map(v => v.valor).join(', ')}`;
-}
-function rolarPortento() {
-  const texto = gerarPortento();
-  salvar();
-  desenhar();
-  avisar(`${texto} (na página Ações)`);
+// Quantos d20 de Presságio: 2, ou 3 com Presságios Maiores (Adivinho nível 14).
+const qtdPressagios = () => (p.caracteristicas.some(c => ['portento maior', 'pressagios maiores'].includes(semAcento(c.nome))) ? 3 : 2);
+// O jogador rola os d20 (Rolador ou mesa) depois do Descanso Longo e anota aqui.
+async function anotarPressagios() {
+  const n = qtdPressagios();
+  const alvo = p;
+  const v = await dialogo('Anotar Presságios', (corpo, ctx) => {
+    corpo.append(el('p', 'dialogo-dica', `Role ${n}d20 e anote cada resultado (de 1 a 20).`));
+    const linha = el('div', 'linha-pressagios');
+    const campos = Array.from({ length: n }, (_, k) => {
+      const i = entrada(p.portento[k] ? p.portento[k].valor : '', 'number', { min: 1, max: 20, inputMode: 'numeric', foco: k === 0 });
+      i.className = 'sublinhado grande';
+      i.setAttribute('aria-label', `Presságio ${k + 1}`);
+      linha.append(i);
+      return i;
+    });
+    corpo.append(linha);
+    ctx.ler = () => {
+      const vals = campos.map(i => numeroDe(i, NaN));
+      if (vals.some(x => !Number.isFinite(x) || x < 1 || x > 20)) { avisar('Cada valor vai de 1 a 20.'); return undefined; }
+      return vals;
+    };
+  }, [{ texto: 'Cancelar', valor: null }, { texto: 'Salvar', valor: (ctx) => ctx.ler() }]);
+  if (!v || p !== alvo) return;
+  comDesfazer(`Presságios anotados: ${v.join(', ')}`, () => { p.portento = v.map(valor => ({ valor, usado: false })); });
 }
 
 function desenharAcoes() {
@@ -75,7 +87,7 @@ function desenharAcoes() {
   };
 
   // Armas: ação Atacar (toque rola ataque e dano, como na página de ataques).
-  p.ataques.forEach((a, i) => secoes.acao.push(pilula(`Atacar: ${a.nome}`, `${comSinal(bonusAtaque(p, a))} · ${exprDano(p, a)} ${a.tipo}`.trim(), () => rolarAtaque(i), () => editarArma(i))));
+  p.ataques.forEach((a, i) => secoes.acao.push(pilula(`Atacar: ${a.nome}`, `${comSinal(bonusAtaque(p, a))} · ${exprDano(p, a)} ${a.tipo}`.trim(), () => editarArma(i), () => editarArma(i))));
   // Duas armas leves: o ataque extra é Ação Bônus.
   const leves = p.ataques.filter(a => /leve/i.test(semAcento(a.notas || '')));
   if (leves.length >= 2) secoes.bonus.push(pilula('Ataque com a 2ª arma Leve', leves.map(a => a.nome).join(', '), () => regraAcao('Ataque com duas armas Leves', DUAS_ARMAS)));
@@ -88,6 +100,7 @@ function desenharAcoes() {
   });
   // Características com tipo de ação.
   p.caracteristicas.forEach((c, i) => {
+    if (ehPressagio(c.nome)) return;
     const t = acaoDaCaracteristica(c);
     if (t) secoes[t].push(pilula(c.nome, c.origem, () => verCaracteristica(i), () => verCaracteristica(i), 'carac-acao'));
   });
@@ -103,12 +116,12 @@ function desenharAcoes() {
     const cab = el('div', 'portento-cab');
     const tit = el('span', 'portento-tit');
     tit.append(el('b', '', 'Presságios'), el('small', '', 'troca uma rolagem que você vê'));
-    const rolar = el('button', 'cab-botao', p.portento.length ? 'Rolar de novo' : 'Rolar');
-    rolar.type = 'button';
-    rolar.addEventListener('click', rolarPortento);
-    cab.append(tit, rolar);
+    const anotar = el('button', 'cab-botao', p.portento.length ? 'Trocar valores' : 'Anotar');
+    anotar.type = 'button';
+    anotar.addEventListener('click', anotarPressagios);
+    cab.append(tit, anotar);
     const valores = el('div', 'portento-valores');
-    if (!p.portento.length) valores.append(el('span', 'portento-vazio', 'Role ao terminar um descanso longo.'));
+    if (!p.portento.length) valores.append(el('span', 'portento-vazio', `Depois do Descanso Longo, role ${qtdPressagios()}d20 e toque em Anotar.`));
     p.portento.forEach((v, k) => {
       const b = el('button', 'portento-valor' + (v.usado ? ' usado' : ''), String(v.valor));
       b.type = 'button';
@@ -159,15 +172,19 @@ async function beberPocao(i) {
   const it = p.equipamentos[i];
   const cura = POCOES.find(([re]) => re.test(it.nome));
   const ok = await dialogo(`Beber ${it.nome}?`, (corpo) => corpo.append(el('p', 'dialogo-dica',
-    `Ação Bônus. Restam ${it.qtd}.` + (cura ? ` Cura ${cura[1]}.` : ''))), [{ texto: 'Cancelar', valor: false }, { texto: 'Beber', valor: true }]);
+    `Ação Bônus. Restam ${it.qtd}.` + (cura ? ` Cura ${cura[1]}: role e digite quanto curou.` : ''))), [{ texto: 'Cancelar', valor: false }, { texto: 'Beber', valor: true }]);
   if (!ok) return;
   const antes = structuredClone(p);
+  const alvo = p;
+  let n = 0;
+  if (cura) {
+    const v = await pedirNumero('Quanto curou?', `Role ${cura[1]} e digite o total.`, { min: 0, max: 200, ok: 'Curar' });
+    if (v === null || p !== alvo) return;
+    n = v;
+  }
   p.equipamentos[i].qtd -= 1;
   let msg = `${it.nome}: restam ${p.equipamentos[i].qtd}`;
-  if (cura) {
-    const rol = rolarExpr(it.nome, cura[1]);
-    if (rol) { const n = rol.partes[0].res.total; p.pv = curar(p, n); msg = `+${n} PV (${p.pv}/${p.pvMax}) · ${msg}`; }
-  }
+  if (cura) { p.pv = curar(p, n); msg = `+${n} PV (${p.pv}/${p.pvMax}) · ${msg}`; }
   salvar();
   desenhar();
   avisar(msg, 'Desfazer', () => { const k = personagens.indexOf(p); personagens[k] = antes; p = antes; salvar(); desenhar(true); });

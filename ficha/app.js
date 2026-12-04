@@ -127,13 +127,25 @@ function abrirCamada(fechar) {
   history.pushState({ camada: camadas.length }, '');
 }
 const voltar = () => history.back();
+// O toque age no "soltar o dedo"; o "click" que o navegador manda logo depois cai no que estiver
+// embaixo do dedo. Se o toque abriu uma lista ou janela, esse click não pode escolher nada nela
+// (ex.: "+ Nova magia" abria direto a primeira magia da lista).
+let engolirAte = 0, engolirExceto = null;
+function engolirCliqueFora(no) { engolirAte = performance.now() + 600; engolirExceto = no; }
+document.addEventListener('click', (ev) => {
+  if (!engolirAte) return;
+  const valendo = ev.isTrusted && performance.now() < engolirAte;
+  const fora = !(engolirExceto && engolirExceto.isConnected && engolirExceto.contains(ev.target));
+  engolirAte = 0; engolirExceto = null;
+  if (valendo && fora) { ev.stopPropagation(); ev.preventDefault(); }
+}, true);
 // Toque duplo num botão que fecha a janela: o segundo toque não vale no que estava embaixo.
 // Só vale para toques de verdade (não para cliques feitos pelo código, como baixar o arquivo)
 // e só no que já estava aberto embaixo: uma janela nova (mais camadas) recebe o toque normal.
 let semCliqueAte = 0, camadasAoFechar = 0;
 document.addEventListener('click', (ev) => {
   if (!ev.isTrusted || performance.now() >= semCliqueAte || camadas.length > camadasAoFechar) return;
-  if (ev.target.closest('.snackbar, #rolagem')) return;
+  if (ev.target.closest('.snackbar')) return;
   ev.stopPropagation(); ev.preventDefault();
 }, true);
 window.addEventListener('popstate', (ev) => {
@@ -250,6 +262,9 @@ for (const b of $('abas').querySelectorAll('[data-grupo]')) {
   });
 }
 $('abrir-rolador').addEventListener('click', () => irParaApp('../index.html'));
+// O aviso (snackbar) e a barra de seleção da Galeria ficam logo acima da barra de baixo:
+// mede a altura de verdade (muda com o tamanho da letra do celular e a barra de gestos).
+new ResizeObserver(() => document.documentElement.style.setProperty('--altura-abas', $('abas').offsetHeight + 'px')).observe($('abas'));
 // Tocar no nome (barra de cima) troca o nome.
 $('titulo').setAttribute('role', 'button');
 $('titulo').tabIndex = 0;
@@ -362,7 +377,7 @@ function tocavel(no, aoTocar, aoSegurar = null) {
     cancelar();
     const valeu = apertado && !segurou && !mexeu && performance.now() - fimDoArrasto > 150;
     apertado = false;
-    if (valeu) aoTocar(ev);
+    if (valeu) { engolirCliqueFora(no); aoTocar(ev); }
   });
   for (const tipo of ['pointercancel', 'pointerleave']) no.addEventListener(tipo, () => { cancelar(); apertado = false; });
   // O "click" só vale quando vem do teclado (Enter/Espaço), sem dedo nem mouse.
@@ -381,106 +396,8 @@ function botao(classe, filhos, aoTocar, aoSegurar) {
   return tocavel(b, aoTocar, aoSegurar);
 }
 
-// ---------- 6. Rolagens ----------
-let ultima = null;   // { titulo, expr, editar } da última rolagem (para Vantagem/De novo)
-
-function rolarExpr(titulo, expr, editar = null, modo = 'normal') {
-  let rolagem;
-  try { rolagem = rolarPartes(aplicarModo(expr, modo), rolarDadoCripto); }
-  catch (e) { avisar(`${titulo}: ${e.message}`); return null; }
-  ultima = { titulo, expr, editar };
-  vibrar();
-  fecharFolha(() => mostrarRolagem(titulo, rolagem, modo));
-  return rolagem;
-}
-
-// Os dados de uma linha, em texto: "[14]", "[6, ~2~]", "3 + 5 + 4" (repetições)...
-function detalheDaLinha(l) {
-  const caixa = el('span');
-  const grupo = (g) => {
-    const s = el('span', '', '[');
-    g.forEach((d, i) => {
-      if (i) s.append(', ');
-      s.append(el('span', d.descartado ? 'descartado' : '', String(d.valor)));
-    });
-    s.append(']');
-    return s;
-  };
-  if (l.repeticoes) caixa.append(l.repeticoes.map(r => r.valor).join(' + '));
-  else if (l.multiplicacao) caixa.append(`${l.multiplicacao.valorA} × ${l.multiplicacao.valorB}`);
-  else if (l.grupos.length) l.grupos.forEach((g, i) => { if (i) caixa.append(' '); caixa.append(grupo(g)); });
-  else caixa.append(l.texto.replace(/^−/, ''));
-  return caixa;
-}
-function detalhe(res) {
-  const d = el('span', 'detalhe');
-  res.linhas.forEach((l, i) => {
-    const neg = l.subtotal < 0 || l.texto.startsWith('−');
-    if (i) d.append(neg ? ' − ' : ' + ');
-    else if (neg) d.append('−');
-    d.append(detalheDaLinha(l));
-  });
-  return d;
-}
-
-function mostrarRolagem(titulo, rolagem, modo) {
-  const caixa = $('rolagem');
-  caixa.replaceChildren();
-  const topo = el('div', 'rolagem-topo');
-  const nomeModo = { vant: ' · Vantagem', desv: ' · Desvantagem' }[modo] || '';
-  topo.append(el('h2', '', titulo + nomeModo));
-  if (ultima && ultima.editar) {
-    const ed = el('button', 'icone'); ed.setAttribute('aria-label', 'Editar');
-    ed.append(icone('lapis'));
-    const editar = ultima.editar;
-    ed.addEventListener('click', () => { esconderRolagem(); editar(); });
-    topo.append(ed);
-  }
-  const fechar = el('button', 'icone'); fechar.setAttribute('aria-label', 'Fechar');
-  fechar.append(icone('fechar'));
-  fechar.addEventListener('click', esconderRolagem);
-  topo.append(fechar);
-  caixa.append(topo);
-
-  const partes = rolagem.partes;
-  const unica = partes.length === 1;
-  const somas = somasDeDano(rolagem);
-  partes.forEach((parte, i) => {
-    const linha = el('div', 'parte' + (unica ? ' unica' : ''));
-    if (!unica || parte.rotulo) linha.append(el('span', 'rotulo', parte.rotulo || parte.res.expressao));
-    linha.append(el('span', 'total', String(parte.res.total)));
-    if (parte.natural === 20) { linha.classList.add('critico'); linha.append(el('span', 'etiqueta', '20 NATURAL')); }
-    else if (parte.natural === 1) { linha.classList.add('falha'); linha.append(el('span', 'etiqueta', '1 NATURAL')); }
-    else if (parte.critico) { linha.classList.add('critico'); linha.append(el('span', 'etiqueta', 'CRÍTICO')); }
-    linha.append(detalhe(parte.res));
-    caixa.append(linha);
-    for (const s of somas.filter(x => x.fim === i)) {
-      const soma = el('div', 'parte soma');
-      soma.append(el('span', 'rotulo', 'Total'), el('span', 'total', String(s.total)), el('span', 'detalhe', s.rotulos.join(' + ')));
-      caixa.append(soma);
-    }
-  });
-
-  // Rolar de novo; com d20, também com Vantagem ou Desvantagem.
-  const botoes = el('div', 'rolagem-botoes');
-  const deNovo = (m) => () => rolarExpr(ultima.titulo, ultima.expr, ultima.editar, m);
-  if (/d20/.test(ultima.expr)) {
-    const v = el('button', '', 'Vantagem'); v.addEventListener('click', deNovo('vant'));
-    const d = el('button', '', 'Desvantagem'); d.addEventListener('click', deNovo('desv'));
-    botoes.append(v, d);
-  }
-  const n = el('button', '', 'Rolar de novo'); n.addEventListener('click', deNovo(modo));
-  botoes.append(n);
-  caixa.append(botoes);
-  caixa.hidden = false;
-  document.body.classList.add('com-rolagem');
-  // As páginas ganham espaço embaixo do tamanho do cartão: o fim delas nunca fica escondido.
-  document.documentElement.style.setProperty('--altura-rolagem', caixa.offsetHeight + 'px');
-}
-function esconderRolagem() {
-  $('rolagem').hidden = true;
-  document.body.classList.remove('com-rolagem');
-}
+// ---------- 6. Sem rolagens ----------
+// A ficha é só de consulta: os dados são rolados no app Rolador de Dados (botão d20) ou na mesa.
 
 // ---------- 7. Folha (janela que sobe de baixo) e campos ----------
 function abrirFolha(titulo, montar) {
@@ -755,7 +672,7 @@ function desenharPrincipal() {
   anel.style.setProperty('--pct', (pct * 100).toFixed(1) + '%');
   anel.setAttribute('aria-label', `Pontos de Vida ${p.pv} de ${p.pvMax}`);
   heroi.append(lado('CA', classeArmaduraDe(p), editarCA, editarCA), anel,
-    lado('Iniciativa', comSinal(iniciativa(p)), rolarIniciativa, editarIniciativa));
+    lado('Iniciativa', comSinal(iniciativa(p)), editarIniciativa, editarIniciativa));
   pg.append(heroi);
 
   const mini = el('div', 'linha-mini');
@@ -765,7 +682,7 @@ function desenharPrincipal() {
     item('Prof.', comSinal(profDe(p)), folhaProficiencia), item('Dados de Vida', dv, dialogoDadosVida));
   pg.append(mini, el('p', 'dica-anel', 'Toque no anel para curar ou tirar dano'));
 
-  // Atributos: valor, modificador e salvaguarda (● = proficiente). Tocar rola o teste.
+  // Atributos: valor, modificador e salvaguarda (● = proficiente). Tocar abre a edição.
   const tab = cartao('Atributos');
   const corpo = el('div', 'tabela-atr');
   const cab = el('div', 'atr-cab');
@@ -773,13 +690,11 @@ function desenharPrincipal() {
   corpo.append(cab);
   for (const id of ordemAtributos) {
     const nome = NOME_ATRIBUTO[id];
-    const teste = () => rolarExpr(`Teste de ${nome}`, '1d20' + comSinal(modDe(p, id)), editarAtributos);
-    const salv = () => rolarExpr(`Salvaguarda de ${nome}`, '1d20' + comSinal(salvaguarda(p, id)), editarAtributos);
     const linha = el('div', 'linha-atr' + (id === p.atributoDestaque ? ' destaque' : ''));
-    const b = botao('atr-teste', [el('span', 'atr-nome encaixar', nome), el('span', 'atr-valor', String(p.atributos[id])), el('span', 'atr-mod num-serif', comSinal(modDe(p, id)))], teste, editarAtributos);
-    b.setAttribute('aria-label', `Teste de ${nome}`);
-    const sv = botao('atr-salv' + (p.salvaguardas[id] ? ' prof' : ''), [comSinal(salvaguarda(p, id))], salv, editarAtributos);
-    sv.setAttribute('aria-label', `Salvaguarda de ${nome}`);
+    const b = botao('atr-teste', [el('span', 'atr-nome encaixar', nome), el('span', 'atr-valor', String(p.atributos[id])), el('span', 'atr-mod num-serif', comSinal(modDe(p, id)))], editarAtributos, editarAtributos);
+    b.setAttribute('aria-label', `${nome}: valor ${p.atributos[id]}, modificador ${comSinal(modDe(p, id))}. Editar atributos`);
+    const sv = botao('atr-salv' + (p.salvaguardas[id] ? ' prof' : ''), [comSinal(salvaguarda(p, id))], editarAtributos, editarAtributos);
+    sv.setAttribute('aria-label', `Salvaguarda de ${nome} ${comSinal(salvaguarda(p, id))}${p.salvaguardas[id] ? ' (proficiente)' : ''}. Editar atributos`);
     linha.append(b, sv);
     corpo.append(linha);
   }
@@ -800,8 +715,7 @@ function desenharPericias() {
       const nivel = p.pericias[s.id] || 0;
       corpo.append(botao('linha-item' + (nivel ? '' : ' apagada'),
         [el('span', 'pdot' + (nivel === 2 ? ' espec' : nivel === 1 ? ' prof' : '')), el('span', 'nome encaixar', s.nome), el('span', 'num-serif' + (nivel === 2 ? ' ouro' : ''), comSinal(pericia(p, s.id)))],
-        () => rolarExpr(s.nome, '1d20' + comSinal(pericia(p, s.id)), () => editarPericia(s.id)),
-        () => editarPericia(s.id)));
+        () => editarPericia(s.id), () => editarPericia(s.id)));
     }
     pg.append(acordeao('pericias', atr,
       [el('span', 'acord-mod num-serif', comSinal(modDe(p, atr))), el('span', 'acord-nome', NOME_ATRIBUTO[atr]), el('span', 'acord-info', `${lista.length}${nProf ? ' · ' + nProf + ' prof.' : ''}`)],
@@ -820,10 +734,10 @@ function desenharAtaques() {
   const ficha = (rot, val, tocar, segurar, classe = '') => botao('ficha-chip' + (classe ? ' ' + classe : ''), [el('span', 'encaixar', rot), el('b', '', String(val))], tocar, segurar);
   const dest = p.atributoDestaque;
   const rec = p.recursos[p.recursoDestaque];
-  if (p.magias.length) fichas.append(ficha('Ataque mágico', comSinal(ataqueMagia(p)), () => rolarExpr('Ataque Mágico', '1d20' + comSinal(ataqueMagia(p)), editarConjuracao), editarConjuracao, 'ouro'),
+  if (p.magias.length) fichas.append(ficha('Ataque mágico', comSinal(ataqueMagia(p)), editarConjuracao, editarConjuracao, 'ouro'),
     ficha('CD', cdMagia(p), editarConjuracao, editarConjuracao, 'ouro'));
   fichas.append(ficha('Prof.', comSinal(profDe(p)), folhaProficiencia, folhaProficiencia),
-    ficha(NOME_ATRIBUTO[dest], comSinal(modDe(p, dest)), () => rolarExpr(`Teste de ${NOME_ATRIBUTO[dest]}`, '1d20' + comSinal(modDe(p, dest)), editarDestaque), editarDestaque),
+    ficha(NOME_ATRIBUTO[dest], comSinal(modDe(p, dest)), editarDestaque, editarDestaque),
     ficha(rec ? rec.texto : 'Recurso', rec ? textoRecurso(rec) : '+', () => (rec ? usarRecurso(p.recursoDestaque) : editarDestaque()), editarDestaque,
       rec && rec.gastavel && !restanteRecurso(rec) ? 'esgotado' : ''));
   pg.append(fichas);
@@ -840,8 +754,8 @@ function desenharAtaques() {
     const linha = el('div', 'linha-arma');
     const nome = el('span', 'arma-nome');
     nome.append(el('b', 'encaixar', a.nome), el('small', 'encaixar', [a.alcance, a.tipo].filter(Boolean).join(' · ') || '—'));
-    const b = botao('arma-toque', [nome, el('span', 'num-serif ouro', comSinal(bonusAtaque(p, a))), el('span', 'arma-dano encaixar', exprDano(p, a))], () => rolarAtaque(i), () => editarArma(i));
-    b.setAttribute('aria-label', `Atacar com ${a.nome}`);
+    const b = botao('arma-toque', [nome, el('span', 'num-serif ouro', comSinal(bonusAtaque(p, a))), el('span', 'arma-dano encaixar', exprDano(p, a))], () => editarArma(i), () => editarArma(i));
+    b.setAttribute('aria-label', `${a.nome}: acerto ${comSinal(bonusAtaque(p, a))}, dano ${exprDano(p, a)}. Editar`);
     const tirar = el('button', 'tirar-x', '×');
     tirar.type = 'button';
     tirar.setAttribute('aria-label', `Tirar ${a.nome}`);
@@ -854,28 +768,23 @@ function desenharAtaques() {
     corpo.append(linha);
   });
   tab.append(corpo);
-  pg.append(tab, botao('botao-tracejado', ['+ Nova arma'], escolherArma), el('p', 'passiva', 'Toque na arma para rolar ataque e dano · segure para editar'));
+  pg.append(tab, botao('botao-tracejado', ['+ Nova arma'], escolherArma), el('p', 'passiva', 'Toque na arma para ver ou editar'));
 }
 
-// Tocar no recurso: gasta um (e rola o dado dele, se tiver); fixo só rola.
+// Tocar no recurso: gasta um uso (o dado, se tiver, você rola no Rolador); fixo abre a edição.
 function usarRecurso(i) {
   const r = p.recursos[i];
-  if (!r.gastavel) { if (r.dado) rolarExpr(r.nome, `${r.max}d${r.dado}`, editarDestaque); return; }
+  if (!r.gastavel) { editarDestaque(); return; }
   if (!restanteRecurso(r)) { avisar(`${r.nome}: nenhum uso restante. ${r.reset === 'nunca' ? '' : 'O descanso ' + (r.reset === 'curto' ? 'curto' : 'longo') + ' devolve.'}`); return; }
   const antes = structuredClone(p);
   r.usados += 1;
   salvar();
   desenhar();
-  if (r.dado) rolarExpr(`${r.nome} (restam ${restanteRecurso(r)})`, `1d${r.dado}`, editarDestaque);
   avisar(`${r.nome}: restam ${restanteRecurso(r)} de ${r.max}`, 'Desfazer', () => {
     const k = personagens.indexOf(p); personagens[k] = antes; p = antes; salvar(); desenhar(true);
   });
 }
 
-function rolarAtaque(i) {
-  const a = p.ataques[i];
-  rolarExpr(a.nome, `Ataque: 1d20${comSinal(bonusAtaque(p, a))}; Dano: ${exprDano(p, a)}`, () => editarArma(i));
-}
 
 function desenharMagias() {
   const pg = $('pg-magias');
@@ -884,7 +793,7 @@ function desenharMagias() {
   const ficha = (rot, val, tocar, segurar, classe = '') => botao('ficha-chip' + (classe ? ' ' + classe : ''), [el('span', 'encaixar', rot), el('b', '', String(val))], tocar, segurar);
   fichas.append(
     ficha('CD', cdMagia(p), editarConjuracao, editarConjuracao, 'ouro'),
-    ficha('Ataque', comSinal(ataqueMagia(p)), () => rolarExpr('Ataque Mágico', '1d20' + comSinal(ataqueMagia(p)), editarConjuracao), editarConjuracao, 'ouro'),
+    ficha('Ataque', comSinal(ataqueMagia(p)), editarConjuracao, editarConjuracao, 'ouro'),
     ficha('Nv. Conj.', p.conjuracao.nivel, editarConjuracao, editarConjuracao),
   );
   pg.append(fichas);
@@ -1059,9 +968,6 @@ function editarNome() {
   });
 }
 
-function rolarIniciativa() {
-  rolarExpr('Iniciativa', '1d20' + comSinal(iniciativa(p)), editarIniciativa);
-}
 function folhaPV() {
   abrirFolha('Pontos de Vida', (corpo) => {
     const visor = el('div', 'pv-visor');
@@ -1193,7 +1099,7 @@ function folhaMagia(i) {
     if (ref) corpo.append(fichaDaMagia(ref));
     if (m.notas) corpo.append(el('p', 'notas-magia', m.notas));
     const expr = exprMagia(p, m);
-    if (expr) corpo.append(dica('Rolagem: ' + expr));
+    if (expr) corpo.append(dica('Dados: ' + expr));
     const lancar = m.nivel > 0 && (m.preparada || m.especial) ? botaoFolha('Lançar (gasta espaço)', 'principal', () => fecharFolha(() => lancarMagia(i))) : null;
     // Sem espaço: Maestria em Magia (à vontade), Assinatura (uma vez por descanso) e Ritual.
     const extras = [];
@@ -1212,7 +1118,7 @@ function folhaMagia(i) {
     if (m.nivel > 0 && !m.preparada && !m.especial) corpo.append(dica('Não preparada: marque como preparada para lançar com espaço.'));
     if (m.especial) corpo.prepend(el('p', 'selo-especial', m.especial === 'maestria' ? '★ Maestria em Magia: sempre preparada' : '★ Magia Assinatura: sempre preparada'));
     corpo.append(
-      linhaBotoes(lancar, expr ? botaoFolha('Rolar', lancar ? '' : 'principal', () => rolarExpr(m.nome, expr, () => editarMagia(i))) : null),
+      linhaBotoes(lancar),
       extras.length ? linhaBotoes(...extras) : '',
       linhaBotoes(
         botaoFolha(m.preparada ? 'Desmarcar preparada' : 'Marcar preparada', '', () => {
@@ -1248,7 +1154,6 @@ function trocarPara(x) {
   p = x;
   salvar();
   esconderAviso();                     // um Desfazer pendente era do personagem anterior
-  esconderRolagem();
   desenhar(true);
 }
 
@@ -1311,11 +1216,11 @@ function folhaDescanso() {
           });
         })),
         botaoFolha('Descanso longo', 'principal', () => fecharFolha(() => {
-          // Um aviso só (com Desfazer), já com os d20 dos Presságios do Adivinho.
-          let msg = 'Descanso longo: tudo recuperado';
-          comDesfazer(() => msg, () => {
+          // Os Presságios antigos se perdem: o jogador rola os novos e anota (página Ações).
+          const msg = temPortento() ? 'Descanso longo feito · anote os novos Presságios em Ações' : 'Descanso longo: tudo recuperado';
+          comDesfazer(msg, () => {
             Object.assign(p, descansoLongo(p));
-            if (temPortento()) msg = `Descanso longo feito · ${gerarPortento()}`;
+            if (temPortento()) p.portento = [];
           });
         }))));
   });
@@ -1367,29 +1272,26 @@ function folhaAjuda() {
   abrirFolha('Ajuda', (corpo) => {
     const ajuda = el('div', 'ajuda');
     const secao = (t, ...ps) => { ajuda.append(el('h3', '', t)); for (const x of ps) ajuda.append(el('p', '', x)); };
-    secao('Tocar e segurar', 'Tocar rola os dados (atributos, salvaguardas, perícias, iniciativa, armas). Segurar meio segundo abre a edição. O lápis no resultado também abre a edição do que foi rolado.');
-    secao('Páginas', 'Arraste para o lado: Principal, Perícias, Ataques, Ações, Magias, Detalhes e Galeria. Não tem fim: depois da Galeria vem a Principal de novo (e ao contrário). As bolinhas embaixo mostram onde você está.');
-    secao('Principal', 'Toque nos PV para Dano, Cura e PV temporários. Dados de Vida: gaste no descanso curto. Na caixa do atributo, a coluna Salv. rola a salvaguarda; o resto rola o teste.');
-    secao('Perícias', 'Verde = proficiente; verde mais forte com ★ = especialista (dobro da proficiência). Segure para mudar.');
-    secao('Ataques', 'Tocar na arma rola o ataque e o dano juntos; com 20 natural o dano rola o dobro de dados (regra 2024). O ✕ tira a arma (dá para desfazer). A caixa da direita é uma rolagem rápida que você escolhe (ex.: Sorte 2d20).');
-    secao('Magias', 'Toque no número de espaços para gastar um. Toque na magia para ver, rolar ou lançar; o + cria uma nova. Magias cinza não estão preparadas.');
-    secao('Personagem novo', 'Na pasta → Novo Personagem → Usar o Criador de Personagem: nome, espécie (e linhagem), classe e antecedente; valores de atributo (Personalizado, Padrão 15/14/13/12/10/8, Compra de Pontos 27 ou Rolar 4d6); bônus do antecedente; perícias da classe; PV do primeiro nível.');
-    secao('Editar segurando', 'Segure Iniciativa (proficiência, metade, atributo extra), Deslocamento (andar, voo, natação, escavação, escalada), CA (armadura, escudo, tipo, atributo adicional, Selecionar Armadura), um atributo (todos os valores, proficiências e bônus de salvaguarda), uma perícia (proficiência, dobrada, bônus), Dados de Vida e o Ataque Mágico/CD (bônus extras, tipo de espaços).');
-    secao('Ações', 'A página Ações junta o que dá para fazer com Ação, Ação Bônus e Reação: armas (toque rola), magias preparadas pelo tempo de conjuração, características, poções do inventário (beber é Ação Bônus e já cura) e as ações de todo mundo (toque para ler a regra). Os atalhos no topo pulam para cada parte.');
-    secao('Adivinho', 'Mago da escola de Adivinhação (resumo do Livro do Jogador 2024): escolha no nível 3 ou escreva a subclasse no editor de classes. Os Presságios rolam 2d20 (3 no nível 14) a cada descanso longo; na página Ações, toque num valor para marcar como usado. Sábio da Adivinhação pede as magias grátis ao subir de nível; Adivinhação Especialista oferece recuperar um espaço menor ao lançar uma magia de Adivinhação com espaço de 2º+; O Terceiro Olho fica na caixa do Mago em Ações.');
-    secao('Mago', 'Ao criar e ao subir de nível, o app pede os truques e as magias novas do grimório (6 no nível 1, mais 2 por nível). As magias cinza estão só no grimório; o topo da página de Magias mostra Truques, Preparadas e o Grimório. No descanso curto: Recuperação Arcana (uma vez por descanso longo) e, do nível 5, Memorizar Magia. Ritual: o Mago lança qualquer ritual do grimório sem preparar. No 2 o Erudito dá Especialização; no 18 a Maestria em Magia e no 20 as Magias Assinatura (★) lançam sem espaço.');
-    secao('Recursos de classe', 'Na página de ataques, a caixa da direita mostra um recurso (Fúria, Inspiração de Bardo, Sorte 2d20...). Tocar gasta um e rola o dado dele; segurar abre a lista de recursos (+ cria, ✕ apaga), com máximo, dado, gastável ou fixo e quando volta (descanso curto, longo ou nunca).');
-    secao('Subir de nível', '⋮ → Subir de nível: escolha a classe (ou Multiclasse), os PV (Máx., Média ou Rolar), o aumento de atributos ou um talento nos níveis 4, 8, 12, 16 e 19, a subclasse no nível 3. As características novas, os espaços de magia e a proficiência entram sozinhos (dá para desfazer).');
-    secao('Listas do D&D 2024', 'Ao criar arma (Nova) ou magia (+), escolha da lista em português (SRD 5.2.1) ou crie uma personalizada. Em Detalhes, o ▾ de Espécie e Antecedente abre a lista; as características aparecem no cartão Características e Talentos (toque para ler).');
-    secao('Galeria', 'A última página guarda fotos e desenhos do personagem (ficam só neste aparelho e não vão no arquivo exportado). Toque numa foto para ver em tela cheia e passar para o lado.');
-    secao('Rolagem', 'O resultado aparece embaixo, com os dados de cada parte. Com d20, dá para rolar de novo com Vantagem ou Desvantagem.');
+    secao('Só consulta', 'A ficha não rola dados: role no Rolador de Dados (o botão d20 no meio da barra de baixo) ou na mesa, e anote aqui o que precisar (PV, Dados de Vida, Presságios).');
+    secao('Abas', 'Barra de baixo: Ficha, Combate, Magias e Diário. Os botões no topo trocam a parte da aba (Resumo e Perícias; Ataques e Ações; Detalhes, Equipamento e Galeria). Arrastar para o lado também passa de uma para a outra.');
+    secao('Tocar e segurar', 'Tocar num número, atributo, perícia ou arma abre a edição dele. Tocar no nome da personagem (lá em cima) troca o nome.');
+    secao('Resumo', 'Toque no anel de PV para Dano, Cura e PV temporários. Embaixo: Deslocamento, Proficiência e Dados de Vida (gaste no descanso curto: role o dado e digite quanto curou). Na tabela de atributos, ● na coluna Salv. = proficiente na salvaguarda.');
+    secao('Perícias', 'Cada atributo abre e fecha com um toque. Bolinha cheia = proficiente; com anel = especialista (dobro da proficiência).');
+    secao('Ataques', 'Tabela com o acerto e o dano de cada arma. O × tira a arma (dá para desfazer). As fichas de cima mostram o ataque e a CD de magia, a proficiência, o atributo de destaque e um recurso (tocar no recurso gasta um uso).');
+    secao('Ações', 'O que dá para fazer com Ação, Ação Bônus e Reação, em grupos que abrem e fecham: armas, magias preparadas pelo tempo de conjuração, características, poções do inventário (beber é Ação Bônus: role a cura e digite) e as ações que todo mundo tem (toque para ler a regra).');
+    secao('Presságios (Adivinho)', 'Depois de cada Descanso Longo, role 2d20 (3 no nível 14) e toque em Anotar na página Ações. Toque num valor para marcar como usado.');
+    secao('Magias', 'Toque numa bolinha da linha de espaços para gastar um (segure para editar). Toque numa magia para ver ou lançar; + Nova magia abre a lista. Magias apagadas não estão preparadas.');
+    secao('Mago', 'Ao criar e ao subir de nível, o app pede os truques e as magias novas do grimório (6 no nível 1, mais 2 por nível). O topo da página de Magias mostra Truques, Preparadas e o Grimório.');
+    secao('Personagem novo', 'Na pasta → Novo Personagem → Criador de Personagem: nome, espécie, classe e antecedente; valores de atributo (Livre, Padrão 15/14/13/12/10/8 ou Compra de Pontos 27); bônus do antecedente; perícias; equipamento inicial.');
+    secao('Subir de nível', '⋮ → Subir de nível: escolha a classe (ou Multiclasse), os PV (Máx., Média ou digite o que rolou), o aumento de atributos ou um talento nos níveis 4, 8, 12, 16 e 19, e a subclasse no nível 3.');
+    secao('Diário', 'Detalhes: quem é a personagem, idiomas, características e textos (abrem e fecham). Equipamento: moedas e itens por categoria. Galeria: fotos e desenhos (ficam só neste aparelho e não vão no arquivo exportado).');
     secao('Salvo no aparelho', 'Tudo fica salvo neste navegador/celular. Use ⋮ → Exportar ficha para guardar uma cópia.');
     corpo.append(ajuda);
   });
 }
 function folhaSobre() {
   abrirFolha('Sobre', (corpo) => {
-    corpo.append(dica(`Ficha de Personagem · versão ${VERSAO_FICHA}. Regras do D&D 2024 (5.5). Os dados usam o mesmo rolador do app Rolador de Dados, com sorteio criptográfico.`),
+    corpo.append(dica(`Ficha de Personagem · versão ${VERSAO_FICHA}. Regras do D&D 2024 (5.5). A ficha é só de consulta: os dados são rolados no app Rolador de Dados.`),
       dica('Classes, magias, espécies, antecedentes, talentos, armas e armaduras: tradução para o português do System Reference Document 5.2.1 ("SRD 5.2.1"), da Wizards of the Coast LLC, disponível em https://www.dndbeyond.com/srd, sob a licença Creative Commons Atribuição 4.0 Internacional (https://creativecommons.org/licenses/by/4.0/legalcode). A tradução não é oficial.'),
       linhaBotoes(botaoFolha('Abrir o Rolador de Dados', 'principal', () => irParaApp('../index.html'))));
   });

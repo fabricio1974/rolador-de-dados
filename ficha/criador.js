@@ -94,15 +94,13 @@ function passoAtributos(e) {
   const ordem = [...new Set([...classe.atributoPrincipal, 'con', 'des', 'sab', 'int', 'car', 'for'])];
   const comConjunto = (lista) => Object.fromEntries(ordem.map((a, i) => [a, lista[i]]));
   return dialogo('Valores de Atributo (antes do antecedente):', (corpo, ctx) => {
-    let metodo = e.metodo;
+    let metodo = e.metodo === 'rolar' ? 'livre' : e.metodo;   // "Rolar" saiu: a ficha não rola dados
     let valores = e.valores ? { ...e.valores } : comConjunto(CONJUNTO_PADRAO);
     if (!e.valores && metodo === 'compra') valores = Object.fromEntries(ordem.map(a => [a, 8]));
-    let rolados = null;
-    const metodos = radios([['livre', 'Livre'], ['padrao', 'Padrão'], ['compra', 'Compra de Pontos'], ['rolar', 'Rolar']], metodo, (v) => {
+    const metodos = radios([['livre', 'Livre'], ['padrao', 'Padrão'], ['compra', 'Compra de Pontos']], metodo, (v) => {
       metodo = v;
       if (v === 'padrao') valores = comConjunto(CONJUNTO_PADRAO);
       if (v === 'compra') valores = Object.fromEntries(ordem.map(a => [a, 8]));
-      if (v === 'rolar') rolar();
       desenharValores();
     });
     metodos.classList.add('radios-metodo');
@@ -111,11 +109,6 @@ function passoAtributos(e) {
     const linhas = el('div', 'linhas-atributos');
     area.append(lado, linhas);
     const rodape = el('p', 'dialogo-dica', `Bônus do antecedente (${ant.nome}): +2 e +1, ou +1 em cada: ${ant.atributos.map(a => NOME_ATRIBUTO[a]).join(', ')}`);
-    function rolar() {
-      // 4d6, descarta o menor, seis vezes (rolagem criptográfica do Rolador)
-      rolados = ordem.map(() => rolarPartes('4d6kh3', rolarDadoCripto).partes[0].res.total).sort((a, b) => b - a);
-      valores = comConjunto(rolados);
-    }
     const gastos = () => Object.values(valores).reduce((s, v) => s + (CUSTO_PONTOS[v] ?? 99), 0);
     // Padrão e Rolar: + e − trocam o valor com o atributo que tem o próximo valor maior/menor.
     const trocar = (a, maior) => {
@@ -130,12 +123,6 @@ function passoAtributos(e) {
     function desenharValores() {
       lado.replaceChildren();
       if (metodo === 'compra') lado.append(el('b', '', 'Pontos Restantes:'), el('span', 'restantes' + (27 - gastos() < 0 ? ' ruim' : ''), String(27 - gastos())));
-      if (metodo === 'rolar') {
-        const b = el('button', 'botao-android', 'Rolar de novo');
-        b.type = 'button';
-        b.addEventListener('click', () => { rolar(); vibrar(); desenharValores(); });
-        lado.append(b);
-      }
       linhas.replaceChildren(...ATRIBUTOS.map(a => {
         const l = el('div', 'linha-atributo-criador');
         const mais = el('button', 'botao-android pequeno', '+'); mais.type = 'button';
@@ -159,7 +146,6 @@ function passoAtributos(e) {
       }));
     }
     corpo.append(metodos, area, rodape);
-    if (metodo === 'rolar' && !e.valores) rolar();
     desenharValores();
     ctx.ler = () => {
       if (metodo === 'compra' && gastos() > 27) { avisar('Passou de 27 pontos.'); return undefined; }
@@ -279,7 +265,7 @@ function passoPV(e) {
     botoes.append(
       b('Máx.', () => { valor.value = dado; }),
       b('Média', () => { valor.value = mediaDadoVida(dado); }),
-      b('Rolar', () => { valor.value = rolarDadoCripto(dado); valor.classList.remove('girou'); void valor.offsetWidth; valor.classList.add('girou'); vibrar(); }));
+      );
     const extras = el('div', 'pv-extras');
     const ex1 = el('label'); ex1.append(conCampo, el('span', '', 'Mod. CON'));
     const ex2 = el('label'); ex2.append(bonus, el('span', '', 'Bônus Extra'));
