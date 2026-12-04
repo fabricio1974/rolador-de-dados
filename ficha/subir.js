@@ -73,7 +73,13 @@ const temRequisito = (id) => {
 };
 const textoRequisito = (id) => requisitoMulticlasse(id).map(a => NOME_ATRIBUTO[a]).join(REQUISITO_AMBOS.includes(id) ? ' e ' : ' ou ') + ' 13';
 
+let subindoDeNivel = false;
 async function subirDeNivel() {
+  if (subindoDeNivel) return;              // dois toques rápidos não sobem dois níveis
+  subindoDeNivel = true;
+  try { await subirUmNivel(); } finally { subindoDeNivel = false; }
+}
+async function subirUmNivel() {
   if (p.nivel >= 20) { avisar('Nível 20 é o máximo.'); return; }
   // 1) Qual classe sobe (ou uma nova, multiclasse)
   const opcoes = p.classes.map((c, i) => [String(i), c.nome || 'Classe']);
@@ -139,8 +145,8 @@ async function subirDeNivel() {
   const c = alvo.nova ? p.classes[p.classes.length - 1] : p.classes[alvo.indice];
   c.subclasse = subclasse || c.subclasse;
   p.nivel = nivelTotal(p.classes);
-  p.pvMax += ganhoPV;
-  p.pv += ganhoPV;
+  p.pvMax += ganhoPV + pvExtraPorNivel();       // Robusto (+2) e Robustez Anã (+1) por nível
+  p.pv += ganhoPV + pvExtraPorNivel();
   const conAntes = modDe(p, 'con');
   if (aumento && aumento.atributos) p.atributos = aplicarAumento(p.atributos, aumento.atributos, aumento.max || 20);
   if (aumento && aumento.talento) {
@@ -177,7 +183,8 @@ async function subirDeNivel() {
   }, [{ texto: 'Concluído', valor: true }]);
   await escolherEstiloSeGanhou(novas, c.id);
   await escolherMagiasDoNivel(c.id, nivelClasse);   // truques, grimório, Sábio da Adivinhação, Erudito...
-  if (aumento && aumento.talento) await escolherMagiasDoTalento(aumento.talento);
+  if (aumento && aumento.talento) await aoGanharTalento(aumento.talento, aumento.talentoAtributo);
+  magiasDaEspecie();                                  // Drow, Alto Elfo, Tiferino... ganham magias nos níveis 3 e 5
   avisar(`${p.nome} chegou ao nível ${p.nivel}`, 'Desfazer', () => {
     const i = personagens.indexOf(p);
     personagens[i] = antes; p = antes; salvar(); desenhar(true);

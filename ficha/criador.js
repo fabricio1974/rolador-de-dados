@@ -244,7 +244,7 @@ function passoEspecie(e) {
     corpo.append(lp);
     let tal = null;
     if (esc.talento) {
-      const origem = D5.talentos.filter(t => t.categoria === 'Origem' && t.id !== ant.talento);
+      const origem = D5.talentos.filter(t => t.categoria === 'Origem' && (t.id !== ant.talento || t.repetivel));
       tal = selecao(origem.map(t => [t.id, t.nome]), e.talentoEspecie || origem[0].id);
       const lt = el('label', 'linha-criador'); lt.append(el('span', '', 'Versátil (talento):'), tal);
       corpo.append(lt);
@@ -309,7 +309,7 @@ function criarPersonagem(e) {
   personagens.push(novo);
   p = novo;
   aplicarNivel1();                                     // salvaguardas, características, proficiências, conjuração
-  p.pvMax = e.pv.total;
+  p.pvMax = e.pv.total + (especie.tracos.some(t => t.nome === 'Robustez Anã') ? 1 : 0);
   p.pv = p.pvMax;
   for (const t of especie.tracos) p.caracteristicas.push({ nome: t.nome, origem: `Espécie: ${especie.nome}`, descricao: t.descricao });
   if (e.sub) {
@@ -320,7 +320,7 @@ function criarPersonagem(e) {
   if (talento) p.caracteristicas.push({ nome: talento.nome, origem: `Antecedente: ${ant.nome}`, descricao: talento.descricao });
   for (const id of [...ant.pericias, ...e.pericias]) p.pericias[id] = 1;
   if (ESCOLHAS_ESPECIE[especie.id] && e.periciaEspecie) p.pericias[e.periciaEspecie] = 1;
-  const talEsp = ESCOLHAS_ESPECIE[especie.id] && e.talentoEspecie && D5.talentos.find(x => x.id === e.talentoEspecie);
+  const talEsp = ESCOLHAS_ESPECIE[especie.id] && ESCOLHAS_ESPECIE[especie.id].talento && e.talentoEspecie && D5.talentos.find(x => x.id === e.talentoEspecie);
   if (talEsp) p.caracteristicas.push({ nome: talEsp.nome, origem: `Espécie: ${especie.nome} (Versátil)`, descricao: talEsp.descricao });
   p.antecedenteAplicado = { aumentos: e.aumentos || {}, pericias: [...ant.pericias], ferramenta: ant.ferramenta || '' };
   if (ant.ferramenta) p.textos.profFerramentas = [p.textos.profFerramentas, ant.ferramenta].filter(Boolean).join('\n');
@@ -333,7 +333,8 @@ function criarPersonagem(e) {
   (async () => {
     await escolherEstiloSeGanhou(p.caracteristicas, classe.id);   // Guerreiro: escolhe o Estilo de Luta agora
     await escolherMagiasDoNivel(classe.id, 1);                    // truques e magias (Mago: grimório com 6)
-    await escolherMagiasDoTalento(talento);                       // Iniciado em Magia do antecedente
-    if (talEsp) await escolherMagiasDoTalento(talEsp);
+    await aoGanharTalento(talento);                               // Iniciado em Magia, Habilidoso, Robusto...
+    if (talEsp) await aoGanharTalento(talEsp);
+    magiasDaEspecie();                                            // Luz do Aasimar, truques das linhagens...
   })();
 }

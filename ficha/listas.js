@@ -177,6 +177,13 @@ function escolherTalento(categoria = 'Geral', opcoes = {}) {
     const bloqueio = (t) => {
       const nivelMin = Number((String(t.prerequisito).match(/N[ií]vel (\d+)/i) || [])[1]) || (t.categoria === 'Dádiva Épica' ? 19 : 0);
       if (nivelMin && (opcoes.nivel || p.nivel) < nivelMin) return `Pede nível ${nivelMin}`;
+      // Atributo mínimo ("Força ou Destreza 13+", "Inteligência, Sabedoria ou Carisma 13+").
+      const at = String(t.prerequisito).match(/((?:For[cç]a|Destreza|Constitui[cç][aã]o|Intelig[eê]ncia|Sabedoria|Carisma)(?:(?:, | ou )(?:For[cç]a|Destreza|Constitui[cç][aã]o|Intelig[eê]ncia|Sabedoria|Carisma))*) (\d+)\+/);
+      if (at) {
+        const ids = at[1].split(/, | ou /).map(n => (ATRIBUTOS.find(a => semAcento(a.nome) === semAcento(n)) || {}).id).filter(Boolean);
+        if (ids.length && !ids.some(id => p.atributos[id] >= Number(at[2]))) return `Pede ${at[1]} ${at[2]}+`;
+      }
+      if (/Conjura[cç][aã]o|Magia de Pacto/.test(String(t.prerequisito)) && !p.classes.some(c => { const d = classeDoSRD(c.id); return d && d.conjuracao; })) return 'Pede a característica Conjuração';
       if (t.categoria === 'Estilo de Luta' && !opcoes.estilo && !p.caracteristicas.some(c => /^Estilo de Luta$/i.test(c.nome))) return 'Pede a característica Estilo de Luta';
       const so = String(t.prerequisito).match(/do (Paladino|Patrulheiro)/);
       const idSo = so && semAcento(so[1]);

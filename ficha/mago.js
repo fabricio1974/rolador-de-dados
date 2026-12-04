@@ -26,7 +26,7 @@ function infoMagias() {
     truquesMax: c.truques, preparadasMax: c.preparadas,
     truques: p.magias.filter(m => m.nivel === 0 && !deTalento(m)).length,
     preparadas: p.magias.filter(m => m.nivel > 0 && m.preparada && !m.especial && !deTalento(m)).length,
-    grimorio: p.magias.filter(m => m.nivel > 0 && !deTalento(m)).length,
+    grimorio: p.magias.filter(noGrimorio).length,
   };
 }
 
@@ -74,9 +74,10 @@ function escolherVariasMagias({ titulo, texto, qtd, filtro }) {
 }
 
 // Põe as magias na ficha. Preparadas até o limite; as do grimório além disso ficam só no livro.
-function adicionarMagias(lista, { gratis = false } = {}) {
+function adicionarMagias(lista, { gratis = false, classe = '' } = {}) {
   for (const m of lista) {
     const nova = magiaParaFicha(m);
+    nova.origem = classe;
     if (nova.nivel > 0) {
       const info = infoMagias();
       nova.preparada = info.preparadas < info.preparadasMax;
@@ -101,7 +102,7 @@ async function escolherMagiasDoNivel(classeId, nivelClasse) {
       titulo: truques > 1 ? `${truques} truques novos` : 'Truque novo',
       texto: `${d.nome} ${nivelClasse}: truques de ${d.nome}.`, qtd: truques,
       filtro: (m) => m.nivel === 0 && daClasse(m),
-    }));
+    }), { classe: classeId });
   }
   if (classeId === 'mago') {
     // Grimório: 6 magias de 1º nível no começo e mais 2 a cada nível de Mago.
@@ -110,7 +111,7 @@ async function escolherMagiasDoNivel(classeId, nivelClasse) {
       titulo: nivelClasse === 1 ? 'Grimório: 6 magias' : 'Grimório: 2 magias novas',
       texto: `Magias de Mago de até ${maior}º nível para o seu grimório (as preparadas ficam marcadas até o limite).`, qtd,
       filtro: (m) => m.nivel >= 1 && m.nivel <= maior && daClasse(m),
-    }));
+    }), { classe: classeId });
   } else {
     const prep = (conj.preparadas[nivelClasse - 1] || 0) - antes(conj.preparadas);
     if (prep > 0 && maior > 0) {
@@ -118,7 +119,7 @@ async function escolherMagiasDoNivel(classeId, nivelClasse) {
         titulo: prep > 1 ? `${prep} magias novas` : 'Magia nova',
         texto: `${d.nome} ${nivelClasse}: magias de ${d.nome} de até ${maior}º nível.`, qtd: prep,
         filtro: (m) => m.nivel >= 1 && m.nivel <= maior && daClasse(m),
-      }));
+      }), { classe: classeId });
     }
   }
   if (classeId !== 'mago') return;
@@ -132,7 +133,7 @@ async function escolherMagiasDoNivel(classeId, nivelClasse) {
         texto: nivelClasse === 3 ? 'Duas magias de Adivinhação de Mago de até 2º nível, de graça.' : `Uma magia de Adivinhação de Mago de até ${maior}º nível, de graça.`,
         qtd: nivelClasse === 3 ? 2 : 1,
         filtro: (m) => m.nivel >= 1 && m.nivel <= limite && daClasse(m) && m.escola === 'Adivinhação',
-      }), { gratis: true });
+      }), { gratis: true, classe: 'mago' });
     }
   }
   if (nivelClasse === 2) await escolherErudito();
@@ -163,7 +164,7 @@ const tempoDeAcao = (m) => { const r = refDaMagia(m); return /^Ação( ou Ritual
 async function escolherMaestria() {
   const escolhas = {};
   for (const n of [1, 2]) {
-    const lista = p.magias.map((m, i) => [m, i]).filter(([m]) => m.nivel === n && tempoDeAcao(m));
+    const lista = p.magias.map((m, i) => [m, i]).filter(([m]) => m.nivel === n && noGrimorio(m) && tempoDeAcao(m));
     if (!lista.length) { avisar(`Maestria em Magia: o grimório não tem magia de ${n}º nível com tempo de Ação.`); continue; }
     const atual = lista.find(([m]) => m.especial === 'maestria');
     const v = await dialogo(`Maestria em Magia (${n}º nível)`, (corpo, ctx) => {
@@ -182,7 +183,7 @@ async function escolherMaestria() {
   salvar(); desenhar();
 }
 async function escolherAssinatura() {
-  const lista = p.magias.map((m, i) => [m, i]).filter(([m]) => m.nivel === 3);
+  const lista = p.magias.map((m, i) => [m, i]).filter(([m]) => m.nivel === 3 && noGrimorio(m));
   if (lista.length < 1) { avisar('Magias Assinatura: o grimório não tem magias de 3º nível.'); return; }
   const v = await dialogo('Magias Assinatura', (corpo, ctx) => {
     corpo.append(el('p', 'dialogo-dica', 'Escolha duas magias de 3º nível: ficam sempre preparadas e cada uma pode ser lançada uma vez sem espaço (volta no Descanso Curto ou Longo).'));
@@ -259,7 +260,7 @@ async function adivinhacaoEspecialista(m, nivel) {
 }
 
 // ---------- Descanso curto: Recuperação Arcana e Memorizar Magia ----------
-async function descansoCurtoDoMago() {
+async function descansoCurtoDoMago(direto = false) {
   // Assinatura e Terceiro Olho voltam no descanso curto (e o Terceiro Olho acaba ao começar um descanso).
   const voltou = p.magias.some(m => m.livreUsada) || p.terceiroOlho.usado || p.terceiroOlho.ativo;
   for (const m of p.magias) m.livreUsada = false;
@@ -267,11 +268,11 @@ async function descansoCurtoDoMago() {
   if (voltou) { salvar(); desenhar(); }
   const nivel = nivelNaClasse('mago');
   if (!nivel) return;
-  if (!p.recuperacaoArcanaUsada) await recuperacaoArcana(nivel);
-  if (nivel >= 5) await memorizarMagia();
+  if (!p.recuperacaoArcanaUsada) await recuperacaoArcana(nivel, direto);
+  if (nivel >= 5) await memorizarMagia(direto);
 }
 
-async function recuperacaoArcana(nivelMago) {
+async function recuperacaoArcana(nivelMago, direto = false) {
   const limite = Math.ceil(nivelMago / 2);
   const gastos = Object.entries(p.espacos).map(([n, e]) => [Number(n), e]).filter(([n, e]) => n <= 5 && n <= limite && e.usados > 0);
   if (!gastos.length) return;
@@ -299,15 +300,16 @@ async function recuperacaoArcana(nivelMago) {
     atualizar();
   }, [{ texto: 'Agora não', valor: null }, { texto: 'Recuperar', valor: () => (Object.values(escolha).some(q => q > 0) ? true : undefined) }]);
   if (!r) return;
-  comDesfazer('Recuperação Arcana: espaços de volta', () => {
+  const aplicar = () => {
     for (const [n, q] of Object.entries(escolha)) p.espacos[n].usados -= q;
     p.recuperacaoArcanaUsada = true;
-  });
+  };
+  if (direto) { aplicar(); salvar(); desenhar(); } else comDesfazer('Recuperação Arcana: espaços de volta', aplicar);
 }
 
-async function memorizarMagia() {
-  const prep = p.magias.map((m, i) => [m, i]).filter(([m]) => m.nivel > 0 && m.preparada && !m.especial && !deTalento(m));
-  const livro = p.magias.map((m, i) => [m, i]).filter(([m]) => m.nivel > 0 && !m.preparada && !deTalento(m));
+async function memorizarMagia(direto = false) {
+  const prep = p.magias.map((m, i) => [m, i]).filter(([m]) => noGrimorio(m) && m.preparada && !m.especial);
+  const livro = p.magias.map((m, i) => [m, i]).filter(([m]) => noGrimorio(m) && !m.preparada);
   if (!prep.length || !livro.length) return;
   const r = await dialogo('Memorizar Magia', (corpo, ctx) => {
     corpo.append(el('p', 'dialogo-dica', 'Depois do Descanso Curto você pode trocar uma magia preparada por outra do grimório.'));
@@ -318,7 +320,8 @@ async function memorizarMagia() {
   }, [{ texto: 'Não trocar', valor: null }, { texto: 'Trocar', valor: (ctx) => ctx.ler() }]);
   if (!r) return;
   const [a, b] = r;
-  comDesfazer(`${p.magias[b].nome} preparada no lugar de ${p.magias[a].nome}`, () => { p.magias[a].preparada = false; p.magias[b].preparada = true; });
+  const aplicar = () => { p.magias[a].preparada = false; p.magias[b].preparada = true; };
+  if (direto) { aplicar(); salvar(); desenhar(); } else comDesfazer(`${p.magias[b].nome} preparada no lugar de ${p.magias[a].nome}`, aplicar);
 }
 
 // ---------- O Terceiro Olho (Adivinho 10) ----------
@@ -372,7 +375,7 @@ function caixaDoMago() {
     linha('Magias Assinatura', as.length ? as.join(' · ') : 'Toque para escolher', escolherAssinatura);
   }
   // Rituais do grimório: o Mago lança sem preparar (Adepto de Rituais).
-  const rituais = p.magias.map((m, i) => [m, i]).filter(([m]) => { const r = refDaMagia(m); return r && r.ritual; });
+  const rituais = p.magias.map((m, i) => [m, i]).filter(([m]) => { const r = refDaMagia(m); return r && r.ritual && (noGrimorio(m) || m.preparada); });
   if (rituais.length) {
     const lista = el('div', 'rituais-mago');
     lista.append(el('small', '', 'Rituais do grimório (sem espaço, +10 min):'));
@@ -389,7 +392,7 @@ function caixaDoMago() {
 
 // ---------- Talentos que dão magias (Iniciado em Magia, Tocado pelas Fadas/Sombras...) ----------
 // As magias vêm marcadas "Talento: ..." nas anotações: ficam preparadas e não contam no limite da classe.
-const deTalento = (m) => /^Talento:/.test(m.notas || '');
+const deTalento = (m) => /^(Talento|Espécie):/.test(m.notas || '');
 async function escolherMagiasDoTalento(t) {
   if (!t) return;
   const nota = `Talento: ${t.nome}`;
@@ -420,4 +423,108 @@ async function escolherMagiasDoTalento(t) {
     const qtd = profDe(p);
     por(await escolherVariasMagias({ titulo: `${t.nome}: rituais`, texto: `${qtd} magias de 1º nível com o marcador Ritual.`, qtd, filtro: (m) => m.nivel === 1 && m.ritual }));
   }
+}
+
+// ---------- Efeitos dos talentos na ficha (perícias, salvaguarda, PV, iniciativa, deslocamento) ----------
+// Pede as escolhas que o talento tem (perícias) e aplica o que dá para aplicar sozinho.
+async function aplicarEfeitoDoTalento(t, atributo = '') {
+  if (!t) return;
+  const todas = PERICIAS.map(s => s.id);
+  const pedir = (titulo, texto, lista, qtd, rotulo = (id) => nomePericia(id)) => dialogo(titulo, (corpo, ctx) => {
+    ctx.valor = new Set();
+    corpo.append(el('p', 'dialogo-dica', texto));
+    for (const id of lista) {
+      corpo.append(caixaSelecaoSimples(rotulo(id), false, (ligado, caixa) => {
+        if (ligado && ctx.valor.size >= qtd) { caixa.checked = false; avisar(`São ${qtd}. Desmarque uma antes.`); return; }
+        if (ligado) ctx.valor.add(id); else ctx.valor.delete(id);
+      }));
+    }
+  }, [{ texto: 'Depois', valor: null }, { texto: 'Aplicar', valor: (ctx) => (ctx.valor.size ? [...ctx.valor] : undefined) }]);
+  const semProf = todas.filter(id => !(p.pericias[id] >= 1));
+  const comProf = () => todas.filter(id => p.pericias[id] === 1);
+  // Proficiência, ou Especialização se já for proficiente (Mente Aguçada, Observador).
+  const profOuEsp = async (lista) => {
+    const r = await pedir(t.nome, 'Escolha uma perícia: ganha proficiência, ou Especialização se você já for proficiente.', lista, 1,
+      (id) => nomePericia(id) + (p.pericias[id] === 2 ? ' (já tem Especialização)' : p.pericias[id] === 1 ? ' → Especialização' : ''));
+    if (r) p.pericias[r[0]] = Math.min(2, (p.pericias[r[0]] || 0) + 1);
+  };
+  switch (t.id) {
+    case 'resiliente': if (atributo) p.salvaguardas[atributo] = true; break;
+    case 'habilidoso': {
+      const r = await pedir(t.nome, 'Escolha três perícias para ter proficiência (ferramentas: anote em Proficiências, na página Detalhes).', semProf, 3);
+      if (r) for (const id of r) p.pericias[id] = 1;
+      break;
+    }
+    case 'especialista-em-pericia': {
+      const a = await pedir(t.nome, 'Uma perícia nova para ter proficiência.', semProf, 1);
+      if (a) p.pericias[a[0]] = 1;
+      const b = await pedir(t.nome, 'Uma perícia em que você é proficiente para ganhar Especialização.', comProf(), 1);
+      if (b) p.pericias[b[0]] = 2;
+      break;
+    }
+    case 'mente-agucada': await profOuEsp(['arcanismo', 'historia', 'investigacao', 'natureza', 'religiao']); break;
+    case 'observador': await profOuEsp(['intuicao', 'investigacao', 'percepcao']); break;
+    case 'dadiva-da-pericia': {
+      for (const id of todas) if (!(p.pericias[id] >= 1)) p.pericias[id] = 1;
+      const b = await pedir(t.nome, 'Uma perícia para ganhar Especialização.', comProf(), 1);
+      if (b) p.pericias[b[0]] = 2;
+      break;
+    }
+    case 'robusto': p.pvMax += 2 * p.nivel; p.pv += 2 * p.nivel; break;
+    case 'dadiva-da-fortitude': p.pvMax += 40; p.pv += 40; break;
+    case 'alerta': p.iniciativaProf = 1; break;
+    case 'veloz': p.deslocamentos.andar.base = (p.deslocamentos.andar.base || 9) + 3; break;
+    case 'dadiva-da-velocidade': p.deslocamentos.andar.base = (p.deslocamentos.andar.base || 9) + 9; break;
+    default: return;
+  }
+  salvar(); desenhar();
+}
+// PV extra a cada nível: Robusto (+2) e Robustez Anã (+1).
+const pvExtraPorNivel = () => (p.caracteristicas.some(c => c.nome === 'Robusto' && /Talento|Antecedente|Versátil/.test(c.origem)) ? 2 : 0) +
+  (p.caracteristicas.some(c => c.nome === 'Robustez Anã') ? 1 : 0);
+// Um talento novo na ficha: efeitos e magias.
+async function aoGanharTalento(t, atributo = '') {
+  await aplicarEfeitoDoTalento(t, atributo);
+  await escolherMagiasDoTalento(t);
+}
+
+// ---------- Magias da espécie (Aasimar, linhagens élficas e gnômicas, legados ínferos) ----------
+// Ficam sempre preparadas, marcadas "Espécie: ..." (não contam no limite da classe).
+const MAGIAS_ESPECIE = {
+  'Aasimar': { 1: ['luz'] },
+  'Drow': { 1: ['luzes-dancantes'], 3: ['fogo-das-fadas'], 5: ['escuridao'] },
+  'Alto Elfo': { 1: ['prestidigitacao'], 3: ['detectar-magia'], 5: ['passo-nebuloso'] },
+  'Elfo da Floresta': { 1: ['arte-druidica'], 3: ['passos-longos'], 5: ['passos-sem-pegadas'] },
+  'Gnomo da Floresta': { 1: ['ilusao-menor', 'falar-com-animais'] },
+  'Gnomo das Rochas': { 1: ['reparar', 'prestidigitacao'] },
+  'Abissal': { 1: ['rajada-de-veneno', 'taumaturgia'], 3: ['raio-nauseante'], 5: ['imobilizar-pessoa'] },
+  'Ctônico': { 1: ['toque-arrepiante', 'taumaturgia'], 3: ['vitalidade-falsa'], 5: ['raio-do-enfraquecimento'] },
+  'Infernal': { 1: ['raio-de-fogo', 'taumaturgia'], 3: ['repreensao-infernal'], 5: ['escuridao'] },
+};
+function magiasDaEspecie() {
+  const raca = p.raca || '';
+  const chave = Object.keys(MAGIAS_ESPECIE).find(k => raca === k || raca.includes(`(${k})`));
+  if (!chave) return;
+  let mudou = false;
+  for (const [nivel, ids] of Object.entries(MAGIAS_ESPECIE[chave])) {
+    if (p.nivel < Number(nivel)) continue;
+    for (const id of ids) {
+      const m = D5.magias.find(x => x.id === id);
+      if (!m || p.magias.some(x => x.ref === id)) continue;
+      const nova = magiaParaFicha(m);
+      nova.preparada = true;
+      nova.notas = `Espécie: ${chave}` + (m.nivel ? ' (uma vez por Descanso Longo sem espaço)' : '');
+      p.magias.push(nova);
+      mudou = true;
+    }
+  }
+  if (mudou) { salvar(); desenhar(); }
+}
+
+// Magias do grimório do Mago: as que entraram pelo Mago (ou de Mago, nas antigas), sem as de talento/espécie.
+function noGrimorio(m) {
+  if (deTalento(m) || m.nivel < 1) return false;
+  if (m.origem) return m.origem === 'mago';
+  const r = refDaMagia(m);
+  return !r || r.classes.includes('mago');
 }

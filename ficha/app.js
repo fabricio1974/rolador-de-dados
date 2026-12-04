@@ -1014,7 +1014,7 @@ function folhaMagia(i) {
     if (m.notas) corpo.append(el('p', 'notas-magia', m.notas));
     const expr = exprMagia(p, m);
     if (expr) corpo.append(dica('Rolagem: ' + expr));
-    const lancar = m.nivel > 0 ? botaoFolha('Lançar (gasta espaço)', 'principal', () => fecharFolha(() => lancarMagia(i))) : null;
+    const lancar = m.nivel > 0 && (m.preparada || m.especial) ? botaoFolha('Lançar (gasta espaço)', 'principal', () => fecharFolha(() => lancarMagia(i))) : null;
     // Sem espaço: Maestria em Magia (à vontade), Assinatura (uma vez por descanso) e Ritual.
     const extras = [];
     if (m.especial === 'maestria') extras.push(botaoFolha('Sem espaço (Maestria)', '', () => fecharFolha(() => lancarMagia(i, 'maestria'))));
@@ -1024,6 +1024,7 @@ function folhaMagia(i) {
     }
     // Ritual: preparada, ou qualquer uma do grimório para o Mago (Adepto de Rituais).
     if (ref && ref.ritual && (m.preparada || nivelNaClasse('mago'))) extras.push(botaoFolha('Como Ritual (+10 min)', '', () => fecharFolha(() => lancarMagia(i, 'ritual'))));
+    if (m.nivel > 0 && !m.preparada && !m.especial) corpo.append(dica('Não preparada: marque como preparada para lançar com espaço.'));
     if (m.especial) corpo.prepend(el('p', 'selo-especial', m.especial === 'maestria' ? '★ Maestria em Magia: sempre preparada' : '★ Magia Assinatura: sempre preparada'));
     corpo.append(
       linhaBotoes(lancar, expr ? botaoFolha('Rolar', lancar ? '' : 'principal', () => rolarExpr(m.nome, expr, () => editarMagia(i))) : null),
@@ -1107,9 +1108,19 @@ function folhaDescanso() {
     corpo.append(
       dica('Curto (1 hora): recursos de descanso curto voltam e você pode gastar Dados de Vida para curar. Longo (8 horas): PV cheios, PV temporários acabam, espaços de magia, recursos e Dados de Vida voltam.'),
       linhaBotoes(
-        botaoFolha('Descanso curto', '', () => fecharFolha(() => {
-          if (p.recursos.some(r => r.gastavel && r.usados)) comDesfazer('Descanso curto: recursos recuperados', () => { p.recursos = descansarRecursos(p.recursos, false); });
-          descansoCurtoDoMago().then(dialogoDadosVida);   // Mago primeiro: o Desfazer da cura fica por último
+        botaoFolha('Descanso curto', '', () => fecharFolha(async () => {
+          // Dados de Vida, Recuperação Arcana, Memorizar Magia... e um Desfazer só no fim (um diálogo
+          // novo esconde a mensagem anterior, então os Desfazer de cada passo se perderiam).
+          const antes = structuredClone(p);
+          p.recursos = descansarRecursos(p.recursos, false);
+          salvar(); desenhar();
+          await dialogoDadosVida();
+          await descansoCurtoDoMago(true);
+          avisar('Descanso curto feito', 'Desfazer', () => {
+            const k = personagens.indexOf(p);
+            if (k < 0) return;
+            personagens[k] = antes; p = antes; salvar(); desenhar(true);
+          });
         })),
         botaoFolha('Descanso longo', 'principal', () => fecharFolha(() => {
           comDesfazer('Descanso longo: tudo recuperado', () => { Object.assign(p, descansoLongo(p)); });

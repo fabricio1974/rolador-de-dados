@@ -365,6 +365,7 @@ function limparMagia(m) {
     notas: texto(m.notas, 2000),
     // Mago 18/20: Maestria em Magia (sem espaço à vontade) ou Assinatura (uma vez por descanso).
     especial: ['maestria', 'assinatura'].includes(m.especial) ? m.especial : '',
+    origem: texto(m.origem, 20),        // classe que deu a magia (grimório do Mago)
     livreUsada: m.livreUsada === true,
   };
 }
