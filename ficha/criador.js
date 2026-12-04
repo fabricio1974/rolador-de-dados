@@ -319,7 +319,6 @@ function criarPersonagem(e) {
   atualizarConjuracao();
   trocarPara(p);
   irParaPagina(0);
-  avisar(`${p.nome} criado!`);
   (async () => {
     await escolherEquipamentoInicial([[classe.nome, classe.equipamento], [ant.nome, ant.equipamento]]);
     await escolherEstiloSeGanhou(p.caracteristicas, classe.id);   // Guerreiro: escolhe o Estilo de Luta agora
@@ -327,5 +326,6 @@ function criarPersonagem(e) {
     await aoGanharTalento(talento);                               // Iniciado em Magia, Habilidoso, Robusto...
     if (talEsp) await aoGanharTalento(talEsp);
     magiasDaEspecie();                                            // Luz do Aasimar, truques das linhagens...
+    avisar(`${p.nome} criado!`);                                 // no fim: não cobre os passos acima
   })();
 }

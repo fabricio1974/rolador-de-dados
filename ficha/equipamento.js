@@ -197,7 +197,7 @@ async function editarItem(i) {
     };
   }, novo
     ? [{ texto: 'Cancelar', valor: null }, { texto: 'Concluído', valor: (ctx) => ctx.ler() }]
-    : [{ texto: 'Apagar', valor: 'apagar' }, { texto: 'Concluído', valor: (ctx) => ctx.ler() }]);
+    : [{ texto: 'Apagar', valor: 'apagar' }, { texto: 'Concluído', valor: (ctx) => ctx.ler(), aoSair: true }]);
   if (!r || r === 'apagar') { if (urlSolta) URL.revokeObjectURL(urlSolta); }
   if (!r) return;
   if (r === 'apagar') {
@@ -212,6 +212,8 @@ async function editarItem(i) {
     URL.revokeObjectURL(r.urlArquivo);
     if (id) r.item.foto = fotoNova = id;
   }
+  // Nada mudou (abriu e voltou): sem "salvo" nem Desfazer.
+  if (!novo && !r.arquivo && r.ataque === undefined && JSON.stringify(r.item) === JSON.stringify(p.equipamentos[i])) return;
   marcarGaleria();
   comDesfazer(novo ? `${r.item.nome} adicionado` : `${r.item.nome} salvo`, () => {
     if (novo) p.equipamentos.push(r.item); else p.equipamentos[i] = r.item;

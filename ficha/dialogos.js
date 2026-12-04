@@ -60,7 +60,7 @@ async function editarAtributos() {
       p.salvaguardaExtra = extra.select.value;
       return true;
     };
-  }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler() }]);
+  }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler(), aoSair: true }]);
   if (ok) aplicarEdicao();
 }
 
@@ -89,7 +89,7 @@ async function editarPericia(id) {
       if (b) p.periciasBonus[id] = b; else delete p.periciasBonus[id];
       return true;
     };
-  }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler() }]);
+  }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler(), aoSair: true }]);
   if (ok) aplicarEdicao();
 }
 
@@ -123,7 +123,7 @@ async function editarIniciativa() {
       p.iniciativaAtributo = extra.select.value;
       return true;
     };
-  }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler() }]);
+  }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler(), aoSair: true }]);
   if (ok) aplicarEdicao();
 }
 
@@ -157,7 +157,7 @@ async function editarDeslocamento() {
     corpo.append(previa, linhaCampos(base, mod), tipos, el('p', 'dialogo-dica', '1,5 m = 1 quadrado. A caixa da ficha mostra o de andar.'));
     mostrar();
     ctx.ler = () => { guardar(); p.deslocamentos = copia; return true; };
-  }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler() }]);
+  }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler(), aoSair: true }]);
   if (ok) aplicarEdicao();
 }
 
@@ -203,7 +203,7 @@ async function editarCA() {
     corpo.append(azul, linhaCampos(base, escudo, des, maxDes, mod), tipo, extra, nome, escolher);
     calcular();
     ctx.ler = () => { ler(); p.armadura = limparPersonagem({ ...p, armadura: a }).armadura; return true; };
-  }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler() }]);
+  }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler(), aoSair: true }]);
   if (ok) aplicarEdicao();
 }
 function escolherArmadura() {
@@ -258,7 +258,7 @@ async function editarConjuracao() {
       if (novos) p.espacos = aplicarEspacos(p.espacos, novos);
       return true;
     };
-  }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler() }]);
+  }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler(), aoSair: true }]);
   if (ok) aplicarEdicao();
 }
 
@@ -311,7 +311,8 @@ async function dialogoDadosVida(descanso = false) {
   p.pv = curar(p, cura);
   salvar();
   desenhar();
-  avisar(`+${cura} PV (${p.pv}/${p.pvMax})`, 'Desfazer', () => {
+  // No descanso o Desfazer é um só, no fim; aqui o aviso atrapalharia o próximo diálogo.
+  if (!descanso) avisar(`+${cura} PV (${p.pv}/${p.pvMax})`, 'Desfazer', () => {
     const k = personagens.indexOf(p); personagens[k] = antes; p = antes; salvar(); desenhar(true);
   });
   return 'gastou';
@@ -393,7 +394,7 @@ async function editarDestaque() {
       p.recursoDestaque = Math.min(atual, Math.max(0, recs.length - 1));
       return true;
     };
-  }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler() }]);
+  }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler(), aoSair: true }]);
   if (ok) aplicarEdicao();
 }
 

@@ -312,7 +312,7 @@ async function recuperacaoArcana(nivelMago, direto = false) {
   const r = await dialogo('Recuperação Arcana', (corpo, ctx) => {
     const resto = el('p', 'dialogo-dica');
     const soma = () => Object.entries(escolha).reduce((s, [n, q]) => s + Number(n) * q, 0);
-    const atualizar = () => { resto.textContent = `Some até ${limite} níveis de espaços (nenhum de 6º ou mais). Escolhido: ${soma()} de ${limite}. Uma vez por Descanso Longo.`; };
+    const atualizar = () => { resto.textContent = `Some até ${limite} ${limite === 1 ? 'nível' : 'níveis'} de espaços (nenhum de 6º ou mais). Escolhido: ${soma()} de ${limite}. Uma vez por Descanso Longo.`; if (ctx.botoes.Recuperar) ctx.botoes.Recuperar.disabled = soma() === 0; };
     corpo.append(resto);
     for (const [n, e] of gastos) {
       escolha[n] = 0;
@@ -323,7 +323,7 @@ async function recuperacaoArcana(nivelMago, direto = false) {
       menos.addEventListener('click', () => { if (escolha[n] > 0) { escolha[n]--; valor.textContent = escolha[n]; atualizar(); } });
       mais.addEventListener('click', () => {
         if (escolha[n] >= e.usados) return;
-        if (soma() + n > limite) { avisar(`Passa de ${limite} níveis.`); return; }
+        if (soma() + n > limite) { avisar(`Passa de ${limite} ${limite === 1 ? 'nível' : 'níveis'}.`); return; }
         escolha[n]++; valor.textContent = escolha[n]; atualizar();
       });
       linha.append(el('span', '', `${ORDINAIS[n]} (gastos: ${e.usados})`), menos, valor, mais);

@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '6';
+const VERSAO_FICHA = '7';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -412,11 +412,14 @@ function abrirFolha(titulo, montar) {
   montar(corpo);
   if ($('folha').hidden) {
     $('folha').hidden = false;
-    abrirCamada(() => {
-      const s = salvarAoFechar; salvarAoFechar = null;
-      if (s) s();
+    const aoFechar = () => {
+      const s = salvarAoFechar;
+      // Formulário com erro: fica aberto na 1ª vez (voltar de novo descarta).
+      if (s && s() === 'manter') { setTimeout(() => abrirCamada(aoFechar)); return; }
+      salvarAoFechar = null;
       $('folha').hidden = true; $('folha-corpo').replaceChildren();   // solta a lista fechada (memória)
-    });
+    };
+    abrirCamada(aoFechar);
   }
   corpo.scrollTop = 0;
   const primeiro = corpo.querySelector('[data-foco]');
@@ -961,7 +964,7 @@ function desenharEquipamento() {
 }
 
 // ---------- 9. Edição (folhas) ----------
-function formSimples(titulo, campos, aoSalvar, extras = []) {
+function formSimples(titulo, campos, aoSalvar, extras = [], { novo = false } = {}) {
   abrirFolha(titulo, (corpo) => {
     const erro = el('p', 'erro');
     corpo.append(...campos, erro);
@@ -973,12 +976,25 @@ function formSimples(titulo, campos, aoSalvar, extras = []) {
     };
     corpo.append(linhaBotoes(...extras, botaoFolha('Salvar', 'principal', salvarForm)));
     const inicial = retratoFolha();
-    salvarAoFechar = () => {
+    // Item novo: voltar = cancelar. Já existente: voltar salva o que mudou.
+    let insistiu = false;
+    salvarAoFechar = novo ? null : () => {
       if (retratoFolha() === inicial) return;
+      const antes = structuredClone(p);
       const msg = aoSalvar();
-      if (msg) { avisar('Não salvo: ' + msg); return; }
+      if (msg) {
+        if (insistiu) { avisar('Alterações descartadas.'); return; }
+        insistiu = true; erro.textContent = msg;
+        avisar(msg + ' Corrija, ou volte de novo para descartar.');
+        return 'manter';
+      }
       salvar(); setTimeout(() => desenhar());
-      avisar('Alterações salvas.');
+      const alvo = p;
+      avisar('Alterações salvas.', 'Desfazer', () => {
+        const k = personagens.indexOf(alvo);
+        if (k < 0 || p !== alvo) return;
+        personagens[k] = antes; p = antes; salvar(); desenhar(true);
+      });
     };
     corpo.querySelectorAll('input').forEach(i => i.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') salvarForm(); }));
   });
@@ -1071,7 +1087,7 @@ function editarArma(i, modelo = null) {
   }, i === null ? [] : [botaoFolha('Apagar', 'perigo', () => {
     const nomeArma = p.ataques[i].nome;
     fecharFolha(() => comDesfazer(`Removido: ${nomeArma}`, () => p.ataques.splice(i, 1)));
-  })]);
+  })], { novo: i === null });
   $('folha-corpo').addEventListener('input', atualizar);
   $('folha-corpo').addEventListener('change', atualizar);
   atualizar();
@@ -1170,7 +1186,7 @@ function editarMagia(i, nivelNovo = 0) {
   }, i === null ? [] : [botaoFolha('Apagar', 'perigo', () => {
     const n = p.magias[i].nome;
     fecharFolha(() => comDesfazer(`${n} apagada`, () => p.magias.splice(i, 1)));
-  })]);
+  })], { novo: i === null });
 }
 
 // ---------- 10. Personagens, lixeira, menu ----------

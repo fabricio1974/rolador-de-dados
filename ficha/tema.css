@@ -364,3 +364,24 @@ body:has(.pagina input:focus, .pagina textarea:focus) .abas { display: none; }
 }
 /* Com uma janela aberta, o aviso sobe para o topo (não cobre os botões dela) */
 body:has(.dialogo-fundo) .snackbar { bottom: auto; top: calc(var(--seg-topo, 0px) + 12px); }
+
+/* ---------- Ajustes de experiência (rodada 3) ---------- */
+/* Aviso visível com janela aberta: a janela desce um pouco e o aviso não cobre o título */
+body:has(#snackbar.visivel) .dialogo-fundo { padding-top: 84px; }
+body:has(#folha:not([hidden])) .snackbar { bottom: auto; top: calc(var(--seg-topo, 0px) + 12px); }
+.dialogo-botoes button:disabled { color: #555; }
+/* Campo de nome (item) usa a largura toda */
+.linha-sub .campo-sub.largo { flex: 1 1 100%; max-width: none; }
+.linha-sub .campo-sub.largo input.sublinhado { max-width: none; }
+/* Método de atributos: cada rádio em cima do seu nome */
+.radios-metodo { display: grid; grid-template-columns: repeat(3, 1fr); }
+.radios-metodo .radio { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+/* Alvos de toque */
+.escolha button { min-width: 44px; min-height: 40px; }
+.imagem-item .botoes-android button, .botao-icone { min-height: 40px; }
+.moeda { cursor: text; }
+.moeda input { min-height: 36px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .galeria { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+  body:has(#snackbar.visivel) .dialogo-fundo { padding-top: 10px; }
+}

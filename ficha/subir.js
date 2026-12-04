@@ -57,16 +57,27 @@ function dialogo(titulo, montar, botoes) {
     // O 2º toque de um toque duplo (ex.: no "+ Álbum") não fecha o diálogo que acabou de abrir.
     const aberto = performance.now();
     fundo.addEventListener('click', (ev) => { if (ev.target === fundo && performance.now() - aberto > 350) fechar(null); });
-    // Editores com um só botão "Concluído": voltar ou tocar fora também salva (não perde o que mudou).
-    // (o "Cancelar" ao lado continua descartando; só voltar/tocar fora salva)
-    const ultimo = botoes[botoes.length - 1];
-    const salvaAoSair = !!ultimo && ultimo.texto === 'Concluído' && typeof ultimo.valor === 'function';
-    abrirCamada(() => {
-      if (!porBotao && salvaAoSair && resultado === null) {
-        try { const v = ultimo.valor(ctx); if (v !== undefined) resultado = v; } catch { /* inválido: descarta */ }
+    // Editores de um valor que já existe (botão com aoSair): voltar ou tocar fora também salva.
+    // Passos de um fluxo e itens novos não: voltar = cancelar.
+    // Valor inválido: a janela fica aberta na 1ª vez; voltar de novo descarta.
+    const salvador = botoes.find(b => b.aoSair && typeof b.valor === 'function');
+    let insistiu = false;
+    const aoFechar = () => {
+      if (!porBotao && salvador && resultado === null) {
+        let v;
+        try { v = salvador.valor(ctx); } catch { v = undefined; }
+        if (v !== undefined) resultado = v;
+        else if (!insistiu) {
+          insistiu = true;
+          setTimeout(() => abrirCamada(aoFechar));   // depois do popstate terminar
+          const msg = document.querySelector('#snackbar.visivel span');
+          avisar((msg ? msg.textContent + ' ' : '') + 'Corrija, ou volte de novo para descartar.');
+          return;
+        }
       }
       fundo.remove(); resolve(resultado);
-    });
+    };
+    abrirCamada(aoFechar);
     // O foco vai para o diálogo (o Tab não anda mais pela página de trás).
     // (no título, não num campo: no celular isso abriria o teclado sozinho)
     const foco = caixa.contains(document.activeElement) ? null : h || rodape.lastElementChild;
