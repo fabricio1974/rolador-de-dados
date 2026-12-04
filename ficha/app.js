@@ -125,8 +125,14 @@ function abrirCamada(fechar) {
   history.pushState({ camada: camadas.length }, '');
 }
 const voltar = () => history.back();
+// Toque duplo num botão que fecha a janela: o segundo toque não vale no que estava embaixo.
+let semCliqueAte = 0;
+document.addEventListener('click', (ev) => {
+  if (performance.now() < semCliqueAte && !ev.target.closest('.dialogo-fundo, .snackbar')) { ev.stopPropagation(); ev.preventDefault(); }
+}, true);
 window.addEventListener('popstate', (ev) => {
   const nivel = (ev.state && ev.state.camada) || 0;
+  if (camadas.length > nivel) semCliqueAte = performance.now() + 320;
   while (camadas.length > nivel) camadas.pop()();
   if (depoisDeVoltar) { const f = depoisDeVoltar; depoisDeVoltar = null; f(); }
 });
@@ -553,11 +559,12 @@ function agendarPaginas() {
     // As distantes ficam para quando forem aparecer (irParaPagina desenha na hora).
     const ordem = [...paginasSujas].filter(i => Math.abs(distanciaPagina(i)) <= 1)
       .sort((a, b) => Math.abs(distanciaPagina(a)) - Math.abs(distanciaPagina(b)));
+    let feitas = 0;
     for (const i of ordem) {
-      desenharPagina(i);
+      desenharPagina(i); feitas++;
       if (!prazo.didTimeout && prazo.timeRemaining() < 6) break;
     }
-    if (paginasSujas.size) pedidoOcioso = quandoLivre(vez);
+    if (feitas < ordem.length) pedidoOcioso = quandoLivre(vez);   // só volta se faltou vizinha
   });
 }
 const classeENivel = () => classeENivelDe(p);
@@ -569,9 +576,15 @@ const classeENivel = () => classeENivelDe(p);
 // páginas são refeitas a cada mudança com quase tudo igual, e medir força o navegador a
 // calcular o layout inteiro.
 const medidasEncaixe = new Map();
-let larguraEncaixe = 0;
+let larguraEncaixe = '';
+// A fonte chegou depois do primeiro desenho: mede tudo de novo com ela.
+if (document.fonts) document.fonts.addEventListener('loadingdone', () => { medidasEncaixe.clear(); if (fichaPronta) desenhar(); });
 function encaixarTextos(raiz = PAGINAS[paginaIdx]) {
-  if (larguraEncaixe !== innerWidth) { medidasEncaixe.clear(); larguraEncaixe = innerWidth; }
+  // Mede de novo se mudou a largura ou o tamanho da letra (zoom de texto do celular).
+  const escala = innerWidth + ':' + getComputedStyle(document.documentElement).fontSize;
+  if (larguraEncaixe !== escala) { medidasEncaixe.clear(); larguraEncaixe = escala; }
+  // Com a fonte ainda carregando, a medida sairia errada: não guarda.
+  const fonteCarregando = document.fonts && document.fonts.status === 'loading';
   // A chave leva o texto do "pai" (os vizinhos mudam a largura que sobra) e o do avô.
   const chave = (no) => { const pai = no.parentElement, avo = pai && pai.parentElement;
     return `${raiz.id}|${pai ? pai.className + ':' + pai.textContent : ''}|${avo ? avo.className + ':' + avo.childElementCount : ''}|${no.className.replace(' quebrado', '')}|${no.textContent}`; };
@@ -600,7 +613,7 @@ function encaixarTextos(raiz = PAGINAS[paginaIdx]) {
     nos = passam.filter(no => !no.classList.contains('quebrado'));
   }
   if (medidasEncaixe.size > 3000) medidasEncaixe.clear();
-  guardar();
+  if (!fonteCarregando) guardar();
 }
 // Como na ficha de papel: positivo sem "+" (3), negativo com "-" (-1).
 const semMais = (n) => String(n);

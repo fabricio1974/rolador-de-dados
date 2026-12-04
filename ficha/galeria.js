@@ -54,19 +54,22 @@ function telaReduzida(fonte, lado) {
   c.drawImage(fonte, 0, 0, tela.width, tela.height);
   return tela;
 }
-const paraBlob = (tela) => new Promise((ok, erro) => tela.toBlob(b => (b ? ok(b) : erro(new Error('Não consegui ler essa imagem.'))), 'image/jpeg', 0.85));
+// PNG/WebP/GIF podem ter fundo transparente: WebP guarda a transparência (JPEG pintaria de preto).
+const paraBlob = (tela, transparente = false) => new Promise((ok, erro) => tela.toBlob(b => (b ? ok(b) : erro(new Error('Não consegui ler essa imagem.'))), transparente ? 'image/webp' : 'image/jpeg', 0.85));
+const podeSerTransparente = (arquivo) => /png|webp|gif|svg/i.test(arquivo.type || '');
 async function reduzirFotoDupla(arquivo) {
   const img = await abrirImagem(arquivo);
   const grande = telaReduzida(img, 1600);
   if (img.close) img.close();
   const mini = telaReduzida(grande, 360);
-  return [await paraBlob(grande), await paraBlob(mini)];
+  const t = podeSerTransparente(arquivo);
+  return [await paraBlob(grande, t), await paraBlob(mini, t)];
 }
 async function reduzirFoto(arquivo, lado = 1600) {
   const img = await abrirImagem(arquivo);
   const tela = telaReduzida(img, lado);
   if (img.close) img.close();
-  return paraBlob(tela);
+  return paraBlob(tela, podeSerTransparente(arquivo));
 }
 
 // Endereços (blob:) das fotos já abertas, para não criar de novo a cada desenho.
@@ -201,7 +204,7 @@ async function desenharGaleria() {
 function desenharBarraSelecao() {
   let barra = $('barra-selecao');
   // Saiu da Galeria: a seleção acaba (não volta sozinha depois).
-  if (fotosMarcadas && paginaAtual() !== PAGINAS.indexOf($('pg-galeria'))) fotosMarcadas = null;
+  if (fotosMarcadas && paginaAtual() !== PAGINAS.indexOf($('pg-galeria'))) { fotosMarcadas = null; marcarGaleria(); }
   document.body.classList.toggle('com-selecao', !!fotosMarcadas);
   if (!fotosMarcadas) { if (barra) barra.remove(); return; }
   if (!barra) { barra = el('div', 'barra-selecao'); barra.id = 'barra-selecao'; document.body.append(barra); }
@@ -284,11 +287,12 @@ async function apagarSelecionadas() {
 // Guarda arquivos de imagem como fotos do personagem (num álbum, se pedido). Devolve os ids.
 async function guardarFotos(arquivos, album = '', legenda = '') {
   const ids = [];
+  const dono = p.id;   // trocar de personagem no meio não muda para quem vão as fotos
   for (const arquivo of arquivos) {
     try {
       const [blob, mini] = await reduzirFotoDupla(arquivo);
       const id = novoIdFoto();
-      await fotosDB.gravar({ id, personagem: p.id, criado: Date.now(), blob, mini, album, legenda });
+      await fotosDB.gravar({ id, personagem: dono, criado: Date.now(), blob, mini, album, legenda });
       ids.push(id);
     } catch (e) { avisar(e.message || 'Não consegui guardar a foto (memória cheia?)'); }
   }

@@ -263,6 +263,8 @@ async function lancarMagia(i, modo = 'espaco') {
     }, [{ texto: 'Cancelar', valor: null }, { texto: 'Lançar', valor: (ctx) => ctx.valor }]);
     if (v === null || p !== alvo) return;
     nivel = Number(v);
+    // Outro lançamento pode ter gastado o espaço enquanto a escolha estava aberta.
+    if (p.espacos[nivel].usados >= p.espacos[nivel].max) { avisar(`Sem espaços de ${ORDINAIS[nivel]} sobrando.`); return; }
   }
   const esp = p.espacos[nivel];
   comDesfazer(`${m.nome}: espaço de ${ORDINAIS[nivel]} gasto`, () => { esp.usados += 1; efeitos(); });
@@ -676,7 +678,7 @@ function lerEquipamento(texto) {
   return opcoes.length >= 2 ? opcoes : null;
 }
 const textoOpcaoEquip = (o) => o.itens.length
-  ? o.letra + ': ' + o.itens.map(i => (i.qtd > 1 ? i.qtd + ' ' : '') + i.nome).join(', ') + (o.po ? `, ${o.po} PO` : '')
+  ? o.letra + ': ' + o.itens.map(i => (i.qtd > 1 ? i.qtd + '× ' : '') + i.nome).join(', ') + (o.po ? `, ${o.po} PO` : '')
   : `${o.letra}: ${o.po} PO`;
 async function escolherEquipamentoInicial(fontes) {
   const opcoes = fontes.map(([nome, texto]) => [nome, lerEquipamento(texto)]).filter(([, e]) => e);

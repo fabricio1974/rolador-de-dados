@@ -956,3 +956,16 @@ body.com-rolagem .snackbar { bottom: calc(var(--altura-rolagem, 160px) + 20px + 
   .dialogo h2 { padding: 10px 16px 4px; font-size: 1.15rem; }
   .dialogo .dialogo-dica { margin-top: 2px; margin-bottom: 4px; }
 }
+
+/* ---------- v10b: mais alvos de toque e celular deitado ---------- */
+.marcar-android { min-height: 40px; }
+.topo-talentos .filtros .chip { min-height: 36px; }
+.linha-criador select, .linha-criador input { min-height: 38px; }
+/* O X pequeno ganha uma área de toque invisível maior */
+.arma .tirar, .linha-personagem .tirar { position: relative; }
+.tirar::after { content: ''; position: absolute; inset: -8px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .rolagem { max-height: 40vh; }
+  .arma-baixo span { min-width: 14vw; }
+  .arma-baixo span + span { min-width: 22vw; max-width: 40vw; }
+}
