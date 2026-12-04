@@ -235,15 +235,21 @@ async function lancarMagia(i, modo = 'espaco') {
     if (expr) rolarExpr(nivelEspaco > m.nivel ? `${m.nome} (${nivelEspaco}º)` : m.nome, expr, () => editarMagia(i));
   };
   if (!(await confirmarConcentracao(m, ref))) return;
-  ligarEfeitoDaMagia(ref);
-  if (modo === 'ritual') { avisar(`${m.nome} como Ritual: +10 minutos, sem gastar espaço.`); rolar(); return; }
-  if (modo === 'maestria') { avisar(`${m.nome} (Maestria em Magia): sem gastar espaço.`); rolar(); return; }
+  // Concentração e efeitos (Armadura Arcana, Escudo) só ligam quando a magia é lançada de fato,
+  // e entram no mesmo Desfazer.
+  const efeitos = () => ligarEfeitoDaMagia(m, ref);
+  if (modo === 'ritual' || modo === 'maestria') {
+    const msg = modo === 'ritual' ? `${m.nome} como Ritual: +10 minutos, sem gastar espaço.` : `${m.nome} (Maestria em Magia): sem gastar espaço.`;
+    if (temEfeito(ref)) comDesfazer(msg, efeitos); else avisar(msg);
+    rolar(); return;
+  }
   if (modo === 'assinatura' || modo === 'gratis') {
-    comDesfazer(modo === 'assinatura' ? `${m.nome} (Assinatura): uso grátis gasto até o próximo descanso` : `${m.nome}: uso sem espaço gasto até o Descanso Longo`, () => { m.livreUsada = true; });
+    comDesfazer(modo === 'assinatura' ? `${m.nome} (Assinatura): uso grátis gasto até o próximo descanso` : `${m.nome}: uso sem espaço gasto até o Descanso Longo`, () => { m.livreUsada = true; efeitos(); });
     rolar();
     return;
   }
   const antes = structuredClone(p);
+  const alvo = p;
   // Espaço: o do nível da magia ou um maior (Usando um Espaço de Magia de Nível Superior).
   const livres = Object.entries(p.espacos).map(([n, e]) => [Number(n), e])
     .filter(([n, e]) => n >= m.nivel && e.max - e.usados > 0).sort((a, b) => a[0] - b[0]);
@@ -255,16 +261,16 @@ async function lancarMagia(i, modo = 'espaco') {
       ctx.valor = String(nivel);
       corpo.append(radios(livres.map(([n, e]) => [String(n), `${ORDINAIS[n]} (restam ${e.max - e.usados})`]), ctx.valor, (x) => { ctx.valor = x; }));
     }, [{ texto: 'Cancelar', valor: null }, { texto: 'Lançar', valor: (ctx) => ctx.valor }]);
-    if (v === null) return;
+    if (v === null || p !== alvo) return;
     nivel = Number(v);
   }
   const esp = p.espacos[nivel];
-  comDesfazer(`${m.nome}: espaço de ${ORDINAIS[nivel]} gasto`, () => { esp.usados += 1; });
+  comDesfazer(`${m.nome}: espaço de ${ORDINAIS[nivel]} gasto`, () => { esp.usados += 1; efeitos(); });
   rolar(nivel);
   // O diálogo da Adivinhação Especialista esconde o Desfazer: um novo, que volta os dois, aparece depois.
   if (await adivinhacaoEspecialista(m, nivel)) {
     avisar(`${m.nome} lançada`, 'Desfazer', () => {
-      const k = personagens.indexOf(p); if (k < 0) return;
+      const k = personagens.indexOf(alvo); if (k < 0 || p !== alvo) return;
       personagens[k] = antes; p = antes; salvar(); desenhar(true);
     });
   }
@@ -605,16 +611,17 @@ async function confirmarConcentracao(m, ref) {
     [{ texto: 'Cancelar', valor: false }, { texto: 'Lançar', valor: true }]);
     if (!ok) return false;
   }
-  p.concentracao = m.nome;
-  salvar(); desenhar();
   return true;
 }
-function ligarEfeitoDaMagia(ref) {
+function temEfeito(ref) {
+  return !!ref && (ref.concentracao || ref.en === 'Mage Armor' || ref.en === 'Shield');
+}
+// Só muda o personagem; quem chama salva e desenha (dentro do comDesfazer).
+function ligarEfeitoDaMagia(m, ref) {
   if (!ref) return;
+  if (ref.concentracao) p.concentracao = m.nome;
   if (ref.en === 'Mage Armor') p.efeitos.armaduraArcana = true;
   else if (ref.en === 'Shield') p.efeitos.escudoArcano = true;
-  else return;
-  salvar(); desenhar();
 }
 // Faixa com o que está ativo (Concentração, Armadura Arcana, Escudo): tocar no ✕ encerra.
 function faixaEfeitos() {
@@ -643,43 +650,57 @@ function lembrarConcentracao(dano) {
 }
 
 // ---------- Equipamento inicial: "Escolha A ou B: (A) ...; ou (B) N PO" vira itens e moedas ----------
+// "(A) itens e N PO; (B) ...; ou (C) N PO" → [{ letra, itens, po }] (a opção só de ouro tem itens vazios).
 function lerEquipamento(texto) {
-  const m = String(texto || '').match(/\(A\)\s*(.+?);\s*ou\s*\(B\)\s*(\d+)\s*PO/);
-  if (!m) return null;
-  const partes = m[1].replace(/ e (\d+ PO)$/, ', $1').split(/,\s*(?![^()]*\))/).map(s => s.trim()).filter(Boolean);
-  const itens = [];
-  let po = 0;
-  for (const s of partes) {
-    const ouro = s.match(/^(\d+)\s*PO$/);
-    if (ouro) { po += Number(ouro[1]); continue; }
-    const q = s.match(/^(\d+)\s+(.+)$/);
-    let nome = q ? q[2] : s, qtd = q ? Number(q[1]) : 1;
-    // Plural simples de volta ao singular para achar na lista ("2 Adagas" → Adaga).
-    const arma = D5.armas.find(a => semAcento(a.nome) === semAcento(nome) || semAcento(a.nome) + 's' === semAcento(nome));
-    if (arma) nome = arma.nome;
-    const armadura = D5.armaduras.find(a => semAcento(a.nome) === semAcento(nome));
-    itens.push({ nome, qtd, categoria: arma ? 'armas' : armadura ? 'armaduras' : /ferramenta|suprimentos|kit|instrumento|jogo/i.test(nome) ? 'ferramentas' : 'diversos', arma });
+  const pedacos = String(texto || '').split(/\(([A-E])\)\s*/).slice(1);
+  const opcoes = [];
+  for (let k = 0; k + 1 < pedacos.length; k += 2) {
+    const corpo = pedacos[k + 1].replace(/;?\s*(ou\s*)?$/, '').replace(/[.;]\s*$/, '').trim();
+    const partes = corpo.replace(/ e (\d+ PO)$/, ', $1').split(/,\s*(?![^()]*\))/).map(s => s.trim()).filter(Boolean);
+    const itens = [];
+    let po = 0;
+    for (const s of partes) {
+      const ouro = s.match(/^(\d+)\s*PO$/);
+      if (ouro) { po += Number(ouro[1]); continue; }
+      const q = s.match(/^(\d+)\s+(.+)$/);
+      let nome = q ? q[2] : s, qtd = q ? Number(q[1]) : 1;
+      // Plural simples de volta ao singular para achar na lista ("2 Adagas" → Adaga).
+      const arma = D5.armas.find(a => semAcento(a.nome) === semAcento(nome) || semAcento(a.nome) + 's' === semAcento(nome));
+      if (arma) nome = arma.nome;
+      const semPrefixo = semAcento(nome).replace(/^armadura de /, '');
+      const armadura = D5.armaduras.find(a => semAcento(a.nome) === semPrefixo);
+      itens.push({ nome, qtd, categoria: arma ? 'armas' : armadura ? 'armaduras' : /ferramenta|suprimentos|kit|instrumento|jogo/i.test(nome) ? 'ferramentas' : 'diversos', arma });
+    }
+    opcoes.push({ letra: pedacos[k], itens, po });
   }
-  return { itens, po, ouroB: Number(m[2]) };
+  return opcoes.length >= 2 ? opcoes : null;
 }
+const textoOpcaoEquip = (o) => o.itens.length
+  ? o.letra + ': ' + o.itens.map(i => (i.qtd > 1 ? i.qtd + ' ' : '') + i.nome).join(', ') + (o.po ? `, ${o.po} PO` : '')
+  : `${o.letra}: ${o.po} PO`;
 async function escolherEquipamentoInicial(fontes) {
   const opcoes = fontes.map(([nome, texto]) => [nome, lerEquipamento(texto)]).filter(([, e]) => e);
   if (!opcoes.length) return;
   const r = await dialogo('Equipamento inicial', (corpo, ctx) => {
     ctx.valor = {};
-    corpo.append(el('p', 'dialogo-dica', 'Escolha A (itens) ou B (só ouro) para cada um. Os itens vão para o inventário e as armas para Ataques.'));
+    corpo.append(el('p', 'dialogo-dica', 'Escolha uma opção para cada um (a última é só ouro). Os itens vão para o inventário e as armas para Ataques.'));
     for (const [nome, e] of opcoes) {
-      ctx.valor[nome] = 'A';
+      ctx.valor[nome] = e[0].letra;
       corpo.append(el('h3', 'sub-titulo', nome));
-      corpo.append(radios([['A', 'A: ' + e.itens.map(i => (i.qtd > 1 ? i.qtd + ' ' : '') + i.nome).join(', ') + (e.po ? `, ${e.po} PO` : '')], ['B', `B: ${e.ouroB} PO`]], 'A', (v) => { ctx.valor[nome] = v; }));
+      const r = radios(e.map(o => [o.letra, textoOpcaoEquip(o)]), e[0].letra, (v) => { ctx.valor[nome] = v; });
+      r.classList.add('radios-largos');
+      corpo.append(r);
     }
   }, [{ texto: 'Depois', valor: null }, { texto: 'Aplicar', valor: (ctx) => ctx.valor }]);
   if (!r) return;
   for (const [nome, e] of opcoes) {
-    if (r[nome] === 'B') { p.moedas.po += e.ouroB; continue; }
-    p.moedas.po += e.po;
-    for (const it of e.itens) {
-      p.equipamentos.push(limparItem({ nome: it.nome, qtd: it.qtd, categoria: it.categoria }));
+    const o = e.find(x => x.letra === r[nome]) || e[0];
+    p.moedas.po += o.po;
+    for (const it of o.itens) {
+      // Mesmo item vindo da classe e do antecedente (ex.: Adagas): soma a quantidade.
+      const ja = p.equipamentos.find(x => semAcento(x.nome) === semAcento(it.nome));
+      if (ja) ja.qtd = (Number(ja.qtd) || 1) + it.qtd;
+      else p.equipamentos.push(limparItem({ nome: it.nome, qtd: it.qtd, categoria: it.categoria }));
       if (it.arma && !p.ataques.some(a => a.nome === it.arma.nome)) p.ataques.push(limparAtaque(armaParaFicha(it.arma)));
     }
   }

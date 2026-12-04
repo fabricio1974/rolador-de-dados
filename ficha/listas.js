@@ -191,23 +191,31 @@ function escolherTalento(categoria = 'Geral', opcoes = {}) {
       if (so && (opcoes.classe ? opcoes.classe !== idSo : !p.classes.some(c => c.id === idSo))) return `Só para ${so[1]}`;
       return '';
     };
+    const montados = new Map();
+    const montarTalento = (t) => {
+      const ja = tem.has(chaveNome(t.nome));
+      const d = el('details', 'talento' + (ja ? ' ja-tem' : ''));
+      const s = el('summary');
+      s.append(el('b', '', t.nome), t.prerequisito ? el('small', '', ' · ' + t.prerequisito) : '', el('small', 'cat-talento', ' · ' + t.categoria));
+      if (ja) s.append(el('span', 'marca-talento', '✓ já tem'));
+      const motivo = ja && !t.repetivel ? 'Já tem (não se repete)' : bloqueio(t);
+      const escolher = el('button', 'botao principal', motivo || 'Escolher');
+      escolher.type = 'button';
+      escolher.disabled = !!motivo;
+      if (motivo && !ja) d.classList.add('bloqueado');
+      escolher.addEventListener('click', () => ctx.fechar(t));
+      d.append(s, el('p', '', t.descricao), escolher);
+      return d;
+    };
     const filtrar = () => {
       const q = chaveNome(busca.value);
       // Buscando, procura em todas as categorias; sem busca, só na escolhida.
       const itens = D5.talentos.filter(t => (q ? (chaveNome(t.nome).includes(q) || chaveNome(t.en).includes(q)) : t.categoria === cat));
       lista.replaceChildren(...itens.map(t => {
-        const ja = tem.has(chaveNome(t.nome));
-        const d = el('details', 'talento' + (ja ? ' ja-tem' : ''));
-        const s = el('summary');
-        s.append(el('b', '', t.nome), t.prerequisito ? el('small', '', ' · ' + t.prerequisito) : '', q ? el('small', '', ' · ' + t.categoria) : '');
-        if (ja) s.append(el('span', 'marca-talento', '✓ já tem'));
-        const motivo = ja && !t.repetivel ? 'Já tem (não se repete)' : bloqueio(t);
-        const escolher = el('button', 'botao principal', motivo || 'Escolher');
-        escolher.type = 'button';
-        escolher.disabled = !!motivo;
-        if (motivo && !ja) d.classList.add('bloqueado');
-        escolher.addEventListener('click', () => ctx.fechar(t));
-        d.append(s, el('p', '', t.descricao), escolher);
+        // Cada talento é montado uma vez só; a busca só troca quais aparecem.
+        let d = montados.get(t);
+        if (!d) { d = montarTalento(t); montados.set(t, d); }
+        d.querySelector('.cat-talento').hidden = !q;
         return d;
       }));
       if (!itens.length) lista.append(el('p', 'dica', 'Nenhum talento encontrado.'));

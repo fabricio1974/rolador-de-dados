@@ -29,22 +29,44 @@ const fotosDB = (() => {
 })();
 
 // Reduz a foto (lado maior até 1600 px) e devolve um JPEG.
-function reduzirFoto(arquivo, lado = 1600) {
+// Decodifica a imagem uma vez só (createImageBitmap decodifica fora da tela principal quando
+// o navegador tem) e faz a grande (1600 px) e a miniatura (360 px) a partir dela.
+async function abrirImagem(arquivo) {
+  if (window.createImageBitmap) {
+    try { return await createImageBitmap(arquivo); } catch { /* cai no jeito antigo */ }
+  }
   return new Promise((ok, erro) => {
     const url = URL.createObjectURL(arquivo);
     const img = new Image();
-    img.onload = () => {
-      const k = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight));
-      const tela = document.createElement('canvas');
-      tela.width = Math.round(img.naturalWidth * k);
-      tela.height = Math.round(img.naturalHeight * k);
-      tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
-      URL.revokeObjectURL(url);
-      tela.toBlob(b => (b ? ok(b) : erro(new Error('Não consegui ler essa imagem.'))), 'image/jpeg', 0.85);
-    };
+    img.onload = () => { URL.revokeObjectURL(url); ok(img); };
     img.onerror = () => { URL.revokeObjectURL(url); erro(new Error('Não consegui abrir essa imagem.')); };
     img.src = url;
   });
+}
+function telaReduzida(fonte, lado) {
+  const w = fonte.naturalWidth || fonte.width, h = fonte.naturalHeight || fonte.height;
+  const k = Math.min(1, lado / Math.max(w, h));
+  const tela = document.createElement('canvas');
+  tela.width = Math.max(1, Math.round(w * k));
+  tela.height = Math.max(1, Math.round(h * k));
+  const c = tela.getContext('2d');
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(fonte, 0, 0, tela.width, tela.height);
+  return tela;
+}
+const paraBlob = (tela) => new Promise((ok, erro) => tela.toBlob(b => (b ? ok(b) : erro(new Error('Não consegui ler essa imagem.'))), 'image/jpeg', 0.85));
+async function reduzirFotoDupla(arquivo) {
+  const img = await abrirImagem(arquivo);
+  const grande = telaReduzida(img, 1600);
+  if (img.close) img.close();
+  const mini = telaReduzida(grande, 360);
+  return [await paraBlob(grande), await paraBlob(mini)];
+}
+async function reduzirFoto(arquivo, lado = 1600) {
+  const img = await abrirImagem(arquivo);
+  const tela = telaReduzida(img, lado);
+  if (img.close) img.close();
+  return paraBlob(tela);
 }
 
 // Endereços (blob:) das fotos já abertas, para não criar de novo a cada desenho.
@@ -264,8 +286,7 @@ async function guardarFotos(arquivos, album = '', legenda = '') {
   const ids = [];
   for (const arquivo of arquivos) {
     try {
-      const blob = await reduzirFoto(arquivo);
-      const mini = await reduzirFoto(arquivo, 360);
+      const [blob, mini] = await reduzirFotoDupla(arquivo);
       const id = novoIdFoto();
       await fotosDB.gravar({ id, personagem: p.id, criado: Date.now(), blob, mini, album, legenda });
       ids.push(id);

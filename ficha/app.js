@@ -99,12 +99,13 @@ window.addEventListener('pagehide', () => { clearTimeout(salvarTimer); salvar();
 // Muda algo no personagem e oferece "Desfazer" (volta a cópia de antes).
 function comDesfazer(mensagem, mudar, aoDesfazer) {
   const antes = structuredClone(p);
+  const alvo = p;                      // o Desfazer só vale para este personagem
   mudar();
   salvar();
   desenhar();
-  avisar(mensagem, 'Desfazer', () => {
-    const i = personagens.indexOf(p);
-    if (i < 0) return;
+  avisar(typeof mensagem === 'function' ? mensagem() : mensagem, 'Desfazer', () => {
+    const i = personagens.indexOf(alvo);
+    if (i < 0 || p !== alvo) return;
     personagens[i] = antes;
     p = antes;
     salvar();
@@ -168,6 +169,7 @@ function irParaPagina(i, animar = true) {
   paginaIdx = ((i % N_PAGINAS) + N_PAGINAS) % N_PAGINAS;
   arrasto = 0;
   desenharPagina(paginaIdx);   // se estava "suja", fica pronta antes de aparecer
+  if (paginasSujas.size) agendarPaginas();   // e as novas vizinhas no tempo livre
   if (typeof desenharBarraSelecao === 'function') desenharBarraSelecao();
   posicionarPaginas(animar);
   marcarPonto();
@@ -423,7 +425,7 @@ function abrirFolha(titulo, montar) {
   montar(corpo);
   if ($('folha').hidden) {
     $('folha').hidden = false;
-    abrirCamada(() => { $('folha').hidden = true; });
+    abrirCamada(() => { $('folha').hidden = true; $('folha-corpo').replaceChildren(); });   // solta a lista fechada (memória)
   }
   corpo.scrollTop = 0;
   const primeiro = corpo.querySelector('[data-foco]');
@@ -548,7 +550,9 @@ function agendarPaginas() {
   pedidoOcioso = quandoLivre(function vez(prazo) {
     pedidoOcioso = null;
     // Vizinhas primeiro (aparecem ao arrastar), depois as outras; uma por vez se o tempo for curto.
-    const ordem = [...paginasSujas].sort((a, b) => Math.abs(distanciaPagina(a)) - Math.abs(distanciaPagina(b)));
+    // As distantes ficam para quando forem aparecer (irParaPagina desenha na hora).
+    const ordem = [...paginasSujas].filter(i => Math.abs(distanciaPagina(i)) <= 1)
+      .sort((a, b) => Math.abs(distanciaPagina(a)) - Math.abs(distanciaPagina(b)));
     for (const i of ordem) {
       desenharPagina(i);
       if (!prazo.didTimeout && prazo.timeRemaining() < 6) break;
@@ -561,13 +565,30 @@ const classeENivel = () => classeENivelDe(p);
 // "1d12+3d10+1d8", nomes compridos, "Perfurante"...
 // Para ficar leve, mede em lotes: primeiro lê todos, depois escreve todos (o navegador
 // recalcula o layout só algumas vezes, e não uma vez por texto).
+// Guarda o resultado de cada medida (mesma classe, mesmo texto, mesma largura de tela): as
+// páginas são refeitas a cada mudança com quase tudo igual, e medir força o navegador a
+// calcular o layout inteiro.
+const medidasEncaixe = new Map();
+let larguraEncaixe = 0;
 function encaixarTextos(raiz = PAGINAS[paginaIdx]) {
-  let nos = [...raiz.querySelectorAll('.encaixar')];
-  for (const no of nos) { if (no.style.fontSize) no.style.fontSize = ''; no.classList.remove('quebrado'); }
+  if (larguraEncaixe !== innerWidth) { medidasEncaixe.clear(); larguraEncaixe = innerWidth; }
+  // A chave leva o texto do "pai" (os vizinhos mudam a largura que sobra) e o do avô.
+  const chave = (no) => { const pai = no.parentElement, avo = pai && pai.parentElement;
+    return `${raiz.id}|${pai ? pai.className + ':' + pai.textContent : ''}|${avo ? avo.className + ':' + avo.childElementCount : ''}|${no.className.replace(' quebrado', '')}|${no.textContent}`; };
+  let nos = [];
+  for (const no of raiz.querySelectorAll('.encaixar')) {
+    const guardado = medidasEncaixe.get(chave(no));
+    if (guardado === undefined) { if (no.style.fontSize) no.style.fontSize = ''; no.classList.remove('quebrado'); nos.push(no); continue; }
+    no.style.fontSize = guardado.tamanho;
+    no.classList.toggle('quebrado', guardado.quebrado);
+  }
+  if (!nos.length) return;
+  const medidos = nos.slice();
+  const guardar = () => { for (const no of medidos) if (no.isConnected && no.clientWidth) medidasEncaixe.set(chave(no), { tamanho: no.style.fontSize, quebrado: no.classList.contains('quebrado') }); };
   for (let rodada = 0; rodada < 3 && nos.length; rodada++) {
     const medidas = nos.map(no => [no.clientWidth, no.scrollWidth]);              // leitura (1 layout)
     const passam = nos.filter((no, k) => medidas[k][0] && medidas[k][1] > medidas[k][0] + 1);
-    if (!passam.length) return;
+    if (!passam.length) break;
     const tamanhos = passam.map(no => parseFloat(getComputedStyle(no).fontSize));
     passam.forEach((no, k) => {                                                     // escrita
       const [cw, sw] = medidas[nos.indexOf(no)];
@@ -578,6 +599,8 @@ function encaixarTextos(raiz = PAGINAS[paginaIdx]) {
     });
     nos = passam.filter(no => !no.classList.contains('quebrado'));
   }
+  if (medidasEncaixe.size > 3000) medidasEncaixe.clear();
+  guardar();
 }
 // Como na ficha de papel: positivo sem "+" (3), negativo com "-" (-1).
 const semMais = (n) => String(n);
@@ -857,7 +880,7 @@ function desenharDetalhes() {
     const alturas = tas.map(t => t.scrollHeight);
     tas.forEach((t, k) => { t.style.height = alturas[k] + 'px'; });
   }
-  pg.scrollTop = rolagemAntes;   // a página não pula para outro lugar depois de editar
+  if (rolagemAntes) pg.scrollTop = rolagemAntes;   // a página não pula para outro lugar depois de editar
 }
 
 // ---------- 9. Edição (folhas) ----------
@@ -1072,6 +1095,7 @@ function editarMagia(i, nivelNovo = 0) {
 function trocarPara(x) {
   p = x;
   salvar();
+  esconderAviso();                     // um Desfazer pendente era do personagem anterior
   esconderRolagem();
   desenhar(true);
 }
@@ -1127,15 +1151,20 @@ function folhaDescanso() {
           devolverEspacosDoPacto();                  // Bruxo: Magia de Pacto volta no descanso curto
           while (await dialogoDadosVida() === 'gastou') { /* gastou um dado: pode gastar outro */ }
           await descansoCurtoDoMago(true);
+          const alvo = p;
           avisar('Descanso curto feito', 'Desfazer', () => {
-            const k = personagens.indexOf(p);
-            if (k < 0) return;
+            const k = personagens.indexOf(alvo);
+            if (k < 0 || p !== alvo) return;
             personagens[k] = antes; p = antes; salvar(); desenhar(true);
           });
         })),
         botaoFolha('Descanso longo', 'principal', () => fecharFolha(() => {
-          comDesfazer('Descanso longo: tudo recuperado', () => { Object.assign(p, descansoLongo(p)); });
-          if (temPortento()) rolarPortento();
+          // Um aviso só (com Desfazer), já com os d20 do Portento do Adivinho.
+          let msg = 'Descanso longo: tudo recuperado';
+          comDesfazer(() => msg, () => {
+            Object.assign(p, descansoLongo(p));
+            if (temPortento()) msg = `Descanso longo feito · ${gerarPortento()}`;
+          });
         }))));
   });
 }

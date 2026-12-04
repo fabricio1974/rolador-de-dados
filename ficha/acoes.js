@@ -49,13 +49,18 @@ function acaoDaCaracteristica(c) {
 
 const temPortento = () => p.caracteristicas.some(c => semAcento(c.nome) === 'portento');
 // Rola os d20 do Portento (3 com Portento Maior) e guarda na ficha.
-function rolarPortento() {
+// Só rola e guarda os d20 (quem chama salva); devolve o texto com os valores.
+function gerarPortento() {
   const n = p.caracteristicas.some(c => semAcento(c.nome) === 'portento maior') ? 3 : 2;
-  // Cada d20 vale sozinho (não é soma nem tem Vantagem): rola e mostra os valores guardados.
+  // Cada d20 vale sozinho (não é soma nem tem Vantagem).
   p.portento = Array.from({ length: n }, () => ({ valor: rolarDadoCripto(20), usado: false }));
+  return `Portento: ${p.portento.map(v => v.valor).join(', ')}`;
+}
+function rolarPortento() {
+  const texto = gerarPortento();
   salvar();
   desenhar();
-  avisar(`Portento: ${p.portento.map(v => v.valor).join(', ')} (na página Ações)`);
+  avisar(`${texto} (na página Ações)`);
 }
 
 function desenharAcoes() {
