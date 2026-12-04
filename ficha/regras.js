@@ -529,16 +529,40 @@ function limparPersonagem(x) {
   };
 }
 
-// Personagem de exemplo (o que aparece na primeira vez): Pandora, Maga nível 2.
+// Personagem de exemplo (o que aparece na primeira vez): Pandora, Maga (Adivinho) nível 3.
+// Copiada da ficha antiga dela; as características de classe vêm das listas do app (SRD).
+function caracteristicasPandora() {
+  const D = typeof DADOS5E !== 'undefined' ? DADOS5E : null;
+  const d = D && D.classes.find(c => c.id === 'mago');
+  if (!d) return [];
+  const sub = (d.subclasses || [d.subclasse]).find(s => s && s.nome === 'Adivinho');
+  const lista = [];
+  for (const n of d.niveis.filter(x => x.nivel <= 3)) {
+    for (const c of n.caracteristicas) {
+      if (/Aumento no Valor|Característica de Subclasse|^Subclasse de/i.test(c.nome)) {
+        if (/^Subclasse de/i.test(c.nome) && sub) lista.push(...sub.caracteristicas.filter(f => f.nivel === n.nivel).map(f => ({ ...f, origem: `Mago ${n.nivel}` })));
+        continue;
+      }
+      lista.push({ nome: c.nome, descricao: c.descricao, origem: `Mago ${n.nivel}` });
+    }
+  }
+  const talento = (nome) => (D.talentos || []).find(t => t.nome === nome) || null;
+  lista.push({ nome: 'Sorte', origem: 'Talento', descricao: 'Pontos de Sorte iguais ao seu Bônus de Proficiência (voltam no Descanso Longo). Gaste 1 para ter Vantagem num Teste de D20 seu, ou para impor Desvantagem numa jogada de ataque contra você.' });
+  const ini = talento('Iniciado em Magia (Clérigo)');
+  lista.push({ nome: 'Iniciado em Magia (Clérigo)', origem: 'Talento', descricao: ini ? ini.descricao : 'Dois truques e uma magia de nível 1 de Clérigo.' });
+  return lista.map(c => ({ nome: c.nome, origem: c.origem, descricao: c.descricao || '' }));
+}
 function exemploPandora() {
+  const talento = 'Talento: Iniciado em Magia (Clérigo)';
   return limparPersonagem({
-    nome: 'Pandora', classes: [{ id: 'mago', nome: 'Maga', nivel: 2, dadoVida: 6 }], raca: 'Humana', antecedente: 'Personalizado',
-    pvMax: 25, pv: 25, ca: 17, deslocamento: '9 m',
-    atributos: { for: 8, des: 16, con: 14, int: 16, sab: 12, car: 8 },
+    nome: 'Pandora', classes: [{ id: 'mago', nome: 'Maga', nivel: 3, dadoVida: 6, subclasse: 'Adivinho' }],
+    raca: 'Humana', antecedente: 'Personalizado', xp: 0,
+    pvMax: 20, pv: 20, ca: 17, deslocamento: '9 m',
+    atributos: { for: 21, des: 16, con: 14, int: 16, sab: 12, car: 8 },
     salvaguardas: { int: true, sab: true },
     pericias: { percepcao: 1, sobrevivencia: 1, arcanismo: 2, historia: 1, investigacao: 1 },
     atributoDestaque: 'des',
-    atalho: { nome: 'Sorte', expr: '2d20' },
+    recursos: [{ nome: 'Sorte', texto: 'Sorte', max: 2, dado: 20, gastavel: true, reset: 'longo' }],
     ataques: [
       { nome: 'Espada Longa', alcance: '1,5 m', tipo: 'Cortante', atributo: 'for', dano: '1d8' },
       { nome: 'Adaga', alcance: '6/18 m', tipo: 'Perfurante', atributo: 'des', dano: '1d4' },
@@ -546,29 +570,37 @@ function exemploPandora() {
       { nome: 'Katana', alcance: '1,5 m', tipo: 'Cortante', atributo: 'des', dano: '1d4' },
       { nome: 'Katana', alcance: '1,5 m', tipo: 'Cortante', atributo: 'des', bonus: 1, dano: '1d12+1d4', bonusDano: 1 },
     ],
-    conjuracao: { atributo: 'int', nivel: 2 },
-    espacos: { 1: { max: 3, usados: 0 } },
+    conjuracao: { atributo: 'int', nivel: 3 },
+    espacos: { 1: { max: 4, usados: 0 }, 2: { max: 2, usados: 0 } },
     magias: [
-      { nome: 'Prestidigitação (V, S)', nivel: 0 },
-      { nome: 'Raio de Gelo (V, S)', nivel: 0, ataque: true, rolagem: '1d8' },
-      { nome: 'Proteção Contra Lâminas', nivel: 0, preparada: false },
-      { nome: 'Orientação (V, S)', nivel: 0, rolagem: '1d4' },
+      { nome: 'Prestidigitação (V, S)', nivel: 0, ref: 'prestidigitacao' },
+      { nome: 'Raio de Gelo (V, S)', nivel: 0, ataque: true, rolagem: '1d8', ref: 'raio-de-gelo' },
+      { nome: 'Proteção Contra Lâminas', nivel: 0, preparada: false, ref: 'protecao-contra-laminas' },
+      { nome: 'Orientação (V, S)', nivel: 0, rolagem: '1d4', ref: 'orientacao', notas: talento },
       { nome: 'Badalar Fúnebre (V, S)', nivel: 0, rolagem: '1d8' },
       { nome: 'Trovão (S)', nivel: 0, rolagem: '1d6' },
-      { nome: 'Convocar Familiar (V, S, M) - 10 PO', nivel: 1, preparada: false },
-      { nome: 'Escudo Arcano (V, S)', nivel: 1 },
-      { nome: 'Faca de Gelo (S, M)', nivel: 1, ataque: true, rolagem: 'Dano: 1d10; Explosão: 2d6' },
-      { nome: 'Orbe Cromático (V, S)', nivel: 1, ataque: true, rolagem: '3d8' },
-      { nome: 'Mãos Flamejantes (V, S)', nivel: 1, rolagem: '3d6' },
-      { nome: 'Escudo da Fé (V, S, M, C)', nivel: 1 },
-      { nome: 'Disco Flutuante de Tenser (V, S, M, R)', nivel: 1, preparada: false },
-      { nome: 'Compreender Idiomas (V, S, M)', nivel: 1, preparada: false },
-      { nome: 'Mísseis Mágicos', nivel: 1, rolagem: '3×(1d4+1)' },
+      { nome: 'Convocar Familiar (V, S, M) - 10 PO', nivel: 1, preparada: false, ref: 'convocar-familiar' },
+      { nome: 'Escudo Arcano (V, S)', nivel: 1, ref: 'escudo-arcano' },
+      { nome: 'Faca de Gelo (S, M)', nivel: 1, ataque: true, rolagem: 'Dano: 1d10; Explosão: 2d6', ref: 'faca-de-gelo' },
+      { nome: 'Orbe Cromático (V, S)', nivel: 1, ataque: true, rolagem: '3d8', ref: 'orbe-cromatico' },
+      { nome: 'Mãos Flamejantes (V, S)', nivel: 1, rolagem: '3d6', ref: 'maos-flamejantes' },
+      { nome: 'Escudo da Fé (V, S, M, C)', nivel: 1, ref: 'escudo-da-fe', notas: talento },
+      { nome: 'Disco Flutuante de Tenser (V, S, M, R)', nivel: 1, preparada: false, ref: 'disco-flutuante' },
+      { nome: 'Compreender Idiomas (V, S, M)', nivel: 1, preparada: false, ref: 'compreender-idiomas' },
+      { nome: 'Mísseis Mágicos', nivel: 1, rolagem: '3×(1d4+1)', ref: 'misseis-magicos' },
+      { nome: 'Imobilizar Pessoa', nivel: 2, salvaguarda: 'sab', ref: 'imobilizar-pessoa' },
+      { nome: 'Passo Nebuloso', nivel: 2, ref: 'passo-nebuloso' },
     ],
+    caracteristicas: caracteristicasPandora(),
+    moedas: { po: 9, pp: 9 },
     textos: {
+      caracteristicas: 'Bônus de Fábio:\nDestreza\n- Armaduras leves.\n- Espada longa / katanas.\n- Ferramentas de ladrão.\nConstituição\n- CON × Nível em PV temporários.\nInteligência\n- Kit de herbalismo (5 PO).\n- Kit de veneno (50 PO).\n- Kit de alquimista (50 PO).\nSabedoria\n- Kit de navegador (25 PO).\n\nHumana:\n- Após o Descanso Longo, ganho Inspiração Heroica.\n\nTalentos:\n- Sorte: rerrolar o d20, Proficiência × por dia.\n- Iniciado em Magia (Clérigo).\n\nMaga:\n- Recuperação Arcana (recupero espaços de magia até nível/2).\n- Adivinho: metade do ouro e do tempo para copiar magias de Adivinhação.\n- Presságios: influencia jogadas de ataque, salvaguardas e testes.',
       profArmas: 'Armas simples.',
       profFerramentas: 'Ferramentas de calígrafo.',
       idiomas: 'Comum, Élfico, Pequenino.',
+      equipamento: '4 Adagas\n1 espada longa\n1 ferramentas de ladrão\n1 arco curto\n1 pergaminho de necromancia lvl 5.\n1 pergaminho de bola de fogo lvl 3.\n1 bracelete de alguém do navio.\n1 kit de jogos\n1 kit de sacerdote\n1 armadura de couro batido\n1 frasco de água com gás (ação bônus 1d4 PV temp.)\n1 cantil de água de coco.\nCasca de árvore (mapa).\n1 frasco de tinta lacrado.\n2 frascos de gosma de mana\n1 frasco de algo vivo\n2 frascos de 20 litros de água gaseificada.\n3 frascos de 20 litros de gosma de mana.\n1 varinha.\n2 frascos de óleo.\n1 cristais coloridos que brilham.\n\nBracelete com ação.\n\n12.\n\nPoção de cura maior 2 (4d4+4)\nPoção de visão no escuro 0 (1 hora)\nVeneno avançado 1 (3d4 veneno)\nPoção do crescimento 1\nPoção de escalada 2\nGristaline 1\n\n8 poções de cura na bag.\n\nCinto de poções:\n0 Poção de visão no escuro.\n1 veneno avançado\n1 óleo escorregadio\n0 Resistência a elementos (ácido)\n1 poção de cura (2d4+2)\n2 cura maior (4d4+4)\n\nBag of holding (63)',
+      ideais: 'BAG OF HOLDING (Mochila de Carga)\nItem Maravilhoso, Incomum\nEsta mochila tem um espaço interior consideravelmente maior do que as suas dimensões exteriores — aproximadamente 2 pés quadrados (60 cm de lado) e 4 pés (1,2 m) de profundidade no interior. A mochila pode suportar até 500 libras (cerca de 225 kg), não excedendo um volume de 64 pés cúbicos (cerca de 1,8 metros cúbicos). A mochila pesa 5 libras (cerca de 2,25 kg), independentemente do seu conteúdo. Retirar um item da mochila requer uma ação Utilizar (Utilize).\nSe a mochila for sobrecarregada, perfurada ou rasgada, ela é destruída e o seu conteúdo é espalhado pelo Plano Astral. Se a mochila for virada do avesso, o seu conteúdo cai intacto, mas a mochila deve ser desvirada para a posição normal antes de poder ser usada novamente. A mochila contém ar suficiente para 10 minutos de respiração, divididos pelo número de criaturas que estejam a respirar no seu interior.\nColocar uma Mochila de Carga (Bag of Holding) dentro de um espaço extradimensional criado por uma Mochila Prática de Heward (Heward\'s Handy Haversack), um Buraco Portátil (Portable Hole) ou item semelhante destrói instantaneamente ambos os itens e abre um portal para o Plano Astral. O portal origina-se onde um item foi colocado dentro do outro. Qualquer criatura dentro de uma Esfera de 10 pés (3 metros) de raio centrada no portal é sugada através dele para um local aleatório no Plano Astral. Em seguida, o portal fecha-se. O portal é de sentido único e não pode ser reaberto.',
+      notas: 'Nobre de Aurora Dourada: Arthur.\n\nRuana',
     },
   });
 }

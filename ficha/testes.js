@@ -19,16 +19,16 @@ const pandora = R.exemploPandora();
 teste('Pandora bate com a ficha das fotos', () => {
   assert.strictEqual(R.iniciativa(pandora), 3);
   assert.strictEqual(R.profDe(pandora), 2);
-  assert.deepStrictEqual(R.ATRIBUTOS.map(a => R.salvaguarda(pandora, a.id)), [-1, 3, 2, 5, 3, -1]);
+  assert.deepStrictEqual(R.ATRIBUTOS.map(a => R.salvaguarda(pandora, a.id)), [5, 3, 2, 5, 3, -1]);
   assert.strictEqual(R.pericia(pandora, 'arcanismo'), 7);       // especialista
   assert.strictEqual(R.pericia(pandora, 'historia'), 5);
   assert.strictEqual(R.pericia(pandora, 'percepcao'), 3);
   assert.strictEqual(R.pericia(pandora, 'intuicao'), 1);
-  assert.strictEqual(R.pericia(pandora, 'atletismo'), -1);
+  assert.strictEqual(R.pericia(pandora, 'atletismo'), 5);
   assert.strictEqual(R.ataqueMagia(pandora), 5);
   assert.strictEqual(R.cdMagia(pandora), 13);
   const armas = pandora.ataques.map(a => `${R.comSinal(R.bonusAtaque(pandora, a))} ${R.exprDano(pandora, a)}`);
-  assert.deepStrictEqual(armas, ['+1 1d8-1', '+5 1d4+3', '+5 1d6+3', '+5 1d4+3', '+6 1d12+1d4+4']);
+  assert.deepStrictEqual(armas, ['+7 1d8+5', '+5 1d4+3', '+5 1d6+3', '+5 1d4+3', '+6 1d12+1d4+4']);
 });
 
 teste('as expressões geradas rolam no parser do Rolador', () => {
@@ -38,6 +38,14 @@ teste('as expressões geradas rolam no parser do Rolador', () => {
   assert.strictEqual(R.exprMagia(pandora, pandora.magias.find(m => m.nome.startsWith('Mísseis'))), '3×(1d4+1)');
 });
 
+teste('Pandora nível 3: Adivinho, Presságios, talentos e espaços', () => {
+  assert.strictEqual(pandora.nivel, 3);
+  assert.strictEqual(pandora.classes[0].subclasse, 'Adivinho');
+  assert.deepStrictEqual(pandora.espacos, { 1: { max: 4, usados: 0 }, 2: { max: 2, usados: 0 } });
+  assert.strictEqual(pandora.moedas.po, 9);
+  assert.strictEqual(pandora.magias.filter(m => m.nivel === 2).length, 2);
+});
+
 teste('dano sem dados e sem modificador', () => {
   const a = R.limparAtaque({ atributo: '', dano: '', bonusDano: 2 });
   assert.strictEqual(R.exprDano(pandora, a), '2');
@@ -45,17 +53,17 @@ teste('dano sem dados e sem modificador', () => {
 });
 
 teste('dano gasta PV temporários primeiro; cura para no máximo', () => {
-  const x = { ...pandora, pv: 20, pvTemp: 5 };
-  assert.deepStrictEqual(R.sofrerDano(x, 3), { pvTemp: 2, pv: 20 });
-  assert.deepStrictEqual(R.sofrerDano(x, 8), { pvTemp: 0, pv: 17 });
+  const x = { ...pandora, pv: 15, pvTemp: 5 };
+  assert.deepStrictEqual(R.sofrerDano(x, 3), { pvTemp: 2, pv: 15 });
+  assert.deepStrictEqual(R.sofrerDano(x, 8), { pvTemp: 0, pv: 12 });
   assert.deepStrictEqual(R.sofrerDano(x, 99), { pvTemp: 0, pv: 0 });
-  assert.strictEqual(R.curar(x, 100), 25);
+  assert.strictEqual(R.curar(x, 100), 20);
 });
 
 teste('descanso longo e subir de nível', () => {
   const x = R.limparPersonagem({ ...pandora, pv: 3, pvTemp: 4, classes: [{ ...pandora.classes[0], gastos: 2 }], espacos: { 1: { max: 3, usados: 3 }, 2: { max: 2, usados: 1 } } });
   const d = R.descansoLongo(x);
-  assert.strictEqual(d.pv, 25); assert.strictEqual(d.pvTemp, 0); assert.strictEqual(d.classes[0].gastos, 0);
+  assert.strictEqual(d.pv, 20); assert.strictEqual(d.pvTemp, 0); assert.strictEqual(d.classes[0].gastos, 0);
   assert.deepStrictEqual(d.espacos, { 1: { max: 3, usados: 0 }, 2: { max: 2, usados: 0 } });
   assert.strictEqual(x.espacos[1].usados, 3);                   // não mexe no original
   assert.strictEqual(R.ganhoDeNivel(pandora), 6);               // média do d6 (4) + CON 2

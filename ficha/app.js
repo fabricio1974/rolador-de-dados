@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '7';
+const VERSAO_FICHA = '8';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -83,14 +83,22 @@ function carregarLista(chave) {
   return Array.isArray(v) ? v.map(limparPersonagem) : null;
 }
 let personagens = carregarLista(CHAVE);
+let pandoraNova = null;
 if (!personagens || !personagens.length) personagens = [exemploPandora()];   // primeira vez: a Pandora de exemplo
+else if (!ler('ficha.pandora3', false) && !personagens.some(x => /^pandora$/i.test(x.nome) && x.nivel >= 3)) {
+  // Uma vez só: quem já usava o app ganha a Pandora nível 3 ao lado das fichas que tem (nada é apagado).
+  pandoraNova = exemploPandora();
+  personagens.push(pandoraNova);
+}
+gravar('ficha.pandora3', true);
 let lixeira = carregarLista(CHAVE_LIXEIRA) || [];
-let p = personagens.find(x => x.id === ler(CHAVE_ATUAL, '')) || personagens[0];
+let p = pandoraNova || personagens.find(x => x.id === ler(CHAVE_ATUAL, '')) || personagens[0];
 
 function salvar() {
   const ok = gravar(CHAVE, personagens) && gravar(CHAVE_ATUAL, p.id) && gravar(CHAVE_LIXEIRA, lixeira);
   if (!ok) avisar('Não consegui salvar: a memória do navegador está cheia.');
 }
+if (pandoraNova) salvar();
 // Para os campos de texto: salva um pouco depois de parar de digitar.
 let salvarTimer = null;
 function salvarDepois() { clearTimeout(salvarTimer); salvarTimer = setTimeout(salvar, 400); }
