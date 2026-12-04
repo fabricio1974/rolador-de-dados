@@ -30,8 +30,26 @@ function cartaoEquipamento(campoTexto) {
   const desenharLista = () => {
     const itens = p.equipamentos.map((it, i) => [it, i]).filter(([it]) => it.categoria === abaEquip);
     lista.replaceChildren();
-    if (!itens.length) lista.append(el('p', 'equip-vazio', 'Nenhum item nesta aba.'));
-    for (const [it, i] of itens) lista.append(linhaItem(it, i));
+    if (!itens.length) lista.append(el('p', 'equip-vazio', abaEquip === 'pocoes'
+      ? 'Nenhuma poção. Toque em + Item e diga onde ela está (Cinto, Mochila...) para agrupar.' : 'Nenhum item nesta aba.'));
+    if (abaEquip === 'pocoes') {
+      // Poções agrupadas por onde estão (Cinto de poções, Mochila...), com o total de cada grupo.
+      const grupos = new Map();
+      for (const par of itens) {
+        const g = par[0].local.trim() || 'Sem lugar';
+        if (!grupos.has(g)) grupos.set(g, []);
+        grupos.get(g).push(par);
+      }
+      const ordem = [...grupos.keys()].sort((a, b) => (a === 'Sem lugar') - (b === 'Sem lugar') || a.localeCompare(b, 'pt'));
+      for (const g of ordem) {
+        const doGrupo = grupos.get(g);
+        const total = doGrupo.reduce((s, [it]) => s + it.qtd, 0);
+        const cab = el('div', 'grupo-pocoes');
+        cab.append(el('span', '', g), el('small', '', `${total} ${total === 1 ? 'unidade' : 'unidades'}`));
+        lista.append(cab);
+        for (const [it, i] of doGrupo) lista.append(linhaItem(it, i));
+      }
+    } else for (const [it, i] of itens) lista.append(linhaItem(it, i));
     rodape.replaceChildren();
     const info = el('span', 'equip-info',
       abaEquip === 'magicos' ? `Sintonizados: ${sintonizados(p)}/${MAX_SINTONIZADOS}` : '');
@@ -77,6 +95,15 @@ function cartaoEquipamento(campoTexto) {
     mais.addEventListener('click', () => mudar(1));
     qtd.append(menos, n, mais);
     linha.append(abrir, qtd);
+    // Poção com estoque: "Beber"/"Usar" (gasta uma, pergunta a cura e oferece Desfazer).
+    // (sem estoque o botão fica invisível, mas ocupa o lugar: as quantidades ficam alinhadas)
+    if (it.categoria === 'pocoes' && typeof beberPocao === 'function') {
+      const usar = el('button', 'usar-pocao', /po[cç][aã]o/i.test(it.nome) ? 'Beber' : 'Usar');
+      usar.type = 'button';
+      if (it.qtd > 0) usar.addEventListener('click', () => beberPocao(i));
+      else { usar.style.visibility = 'hidden'; usar.tabIndex = -1; usar.setAttribute('aria-hidden', 'true'); }
+      linha.append(usar);
+    }
     return linha;
   }
   c.redesenhar = () => { desenharAbas(); desenharLista(); };
@@ -96,6 +123,14 @@ async function editarItem(i) {
     const nome = campoSub('Nome', novo ? '' : it.nome, { tipo: 'text', largo: true });
     nome.input.maxLength = 80;
     const cat = caixaSelecao('Aba:', CATEGORIAS_ITEM, it.categoria);
+    // Poções: onde está (sugere os lugares que já existem).
+    const local = campoSub('Onde está (Cinto, Mochila...)', it.local, { tipo: 'text', largo: true });
+    local.input.maxLength = 40;
+    const lugares = el('datalist');
+    lugares.id = 'lugares-pocoes';
+    for (const l of [...new Set(['Cinto de poções', 'Mochila', ...p.equipamentos.map(x => x.local).filter(Boolean)])]) { const o = el('option'); o.value = l; lugares.append(o); }
+    local.input.setAttribute('list', lugares.id);
+    local.append(lugares);
     const qtd = entrada(it.qtd, 'number', { min: 0, max: 9999, inputMode: 'numeric' });
     qtd.className = 'sublinhado';
     const passo = (d) => { const b = el('button', 'botao-android pequeno', d > 0 ? '+' : '-'); b.type = 'button'; b.addEventListener('click', () => { qtd.value = Math.max(0, numeroDe(qtd, 0) + d); }); return b; };
@@ -118,6 +153,7 @@ async function editarItem(i) {
       equip.hidden = !['armas', 'armaduras', 'magicos'].includes(c);
       atacar.hidden = !(novo && c === 'armas');
       daLista.hidden = !['armas', 'armaduras'].includes(c);
+      local.hidden = c !== 'pocoes';
     };
     cat.select.addEventListener('change', mostrar);
     daLista.addEventListener('click', async () => {
@@ -179,7 +215,7 @@ async function editarItem(i) {
     const botoesFoto = el('div', 'botoes-android'); botoesFoto.append(daGaleria, novaFoto, tirarFoto);
     imagem.append(previa, botoesFoto);
     mostrarFoto();
-    corpo.append(nome, cat, el('h3', 'sub-titulo', 'Quantidade'), stepper, marcas, daLista, el('h3', 'sub-titulo', 'Imagem'), imagem, notas);
+    corpo.append(nome, cat, local, el('h3', 'sub-titulo', 'Quantidade'), stepper, marcas, daLista, el('h3', 'sub-titulo', 'Imagem'), imagem, notas);
     mostrar();
     ctx.ler = () => {
       const n = nome.input.value.trim();
@@ -189,7 +225,7 @@ async function editarItem(i) {
         avisar(`Já tem ${MAX_SINTONIZADOS} itens sintonizados (o máximo).`); return undefined;
       }
       return {
-        item: limparItem({ nome: n, qtd: numeroDe(qtd, 1), categoria: c, notas: notas.value, foto: ctx.foto,
+        item: limparItem({ nome: n, qtd: numeroDe(qtd, 1), categoria: c, notas: notas.value, foto: ctx.foto, local: c === 'pocoes' ? local.input.value.trim() : it.local,
           sintonizado: c === 'magicos' && sint.caixa.checked, equipado: !equip.hidden && equip.caixa.checked }),
         ataque: novo && c === 'armas' && atacar.caixa.checked ? (ctx.escolhido || null) : undefined,
         arquivo: ctx.arquivo, urlArquivo: ctx.urlArquivo,

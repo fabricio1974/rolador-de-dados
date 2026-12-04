@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '9';
+const VERSAO_FICHA = '10';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -83,7 +83,7 @@ function carregarLista(chave) {
   return Array.isArray(v) ? v.map(limparPersonagem) : null;
 }
 let personagens = carregarLista(CHAVE);
-let pandoraNova = null;
+let pandoraNova = null, migrouPocoes = false;
 if (!personagens || !personagens.length) personagens = [exemploPandora()];   // primeira vez: a Pandora de exemplo
 else if (!ler('ficha.pandora3', false) && !personagens.some(x => /^pandora$/i.test(x.nome) && x.nivel >= 3)) {
   // Uma vez só: quem já usava o app ganha a Pandora nível 3 ao lado das fichas que tem (nada é apagado).
@@ -91,6 +91,14 @@ else if (!ler('ficha.pandora3', false) && !personagens.some(x => /^pandora$/i.te
   personagens.push(pandoraNova);
 }
 gravar('ficha.pandora3', true);
+// Uma vez só: a Pandora nível 3 já instalada ganha as poções organizadas (se ainda não tem nenhuma na aba Poções).
+if (!ler('ficha.pocoesPandora', false)) {
+  for (const x of personagens) {
+    if (/^pandora$/i.test(x.nome) && x.nivel >= 3 && !x.equipamentos.some(i => i.categoria === 'pocoes')) x.equipamentos.push(...pocoesPandora());
+  }
+  gravar('ficha.pocoesPandora', true);
+  migrouPocoes = true;
+}
 let lixeira = carregarLista(CHAVE_LIXEIRA) || [];
 let p = pandoraNova || personagens.find(x => x.id === ler(CHAVE_ATUAL, '')) || personagens[0];
 
@@ -98,7 +106,7 @@ function salvar() {
   const ok = gravar(CHAVE, personagens) && gravar(CHAVE_ATUAL, p.id) && gravar(CHAVE_LIXEIRA, lixeira);
   if (!ok) avisar('Não consegui salvar: a memória do navegador está cheia.');
 }
-if (pandoraNova) salvar();
+if (pandoraNova || migrouPocoes) salvar();
 // Para os campos de texto: salva um pouco depois de parar de digitar.
 let salvarTimer = null;
 function salvarDepois() { clearTimeout(salvarTimer); salvarTimer = setTimeout(salvar, 400); }
@@ -158,7 +166,7 @@ document.addEventListener('click', (ev) => {
 }, true);
 window.addEventListener('popstate', (ev) => {
   const nivel = (ev.state && ev.state.camada) || 0;
-  if (camadas.length > nivel) { semCliqueAte = performance.now() + 250; camadasAoFechar = nivel; }
+  if (camadas.length > nivel) { semCliqueAte = performance.now() + 250; camadasAoFechar = nivel; cancelarGesto(); }
   while (camadas.length > nivel) camadas.pop()();
   const foco = focosAntes[camadas.length];
   focosAntes.length = camadas.length;
@@ -288,6 +296,8 @@ let gesto = null;   // { id, x, y, t, modo: null | 'h' | 'v' }
 paginas.addEventListener('pointerdown', (ev) => {
   if (ev.pointerType === 'mouse' && ev.button !== 0) return;
   if (arrasto) { arrasto = 0; posicionarPaginas(false); }
+  // Começou na borda da tela: é o gesto de voltar do Android, não troca de página.
+  if (ev.pointerType !== 'mouse' && (ev.clientX < 24 || ev.clientX > window.innerWidth - 24)) { gesto = null; return; }
   gesto = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, t: performance.now(), modo: null };
 });
 paginas.addEventListener('pointermove', (ev) => {
@@ -311,6 +321,8 @@ paginas.addEventListener('pointermove', (ev) => {
 });
 function soltarGesto(ev) {
   if (!gesto || ev.pointerId !== gesto.id) return;
+  // Cancelado pelo sistema (gesto de voltar, notificação...): volta para a página em que estava.
+  if (ev.type === 'pointercancel') { fimDoArrasto = performance.now(); cancelarGesto(); return; }
   if (gesto.modo === 'h') {
     fimDoArrasto = performance.now();
     const dx = ev.clientX - gesto.x;
@@ -1348,8 +1360,47 @@ function folhaSobre() {
   abrirFolha('Sobre', (corpo) => {
     corpo.append(dica(`Ficha de Personagem · versão ${VERSAO_FICHA}. Regras do D&D 2024 (5.5). A ficha é só de consulta: os dados são rolados na mesa${FICHA_SOZINHA ? '' : ' ou no Rolador de Dados'}.`),
       dica('Classes, magias, espécies, antecedentes, talentos, armas e armaduras: tradução para o português do System Reference Document 5.2.1 ("SRD 5.2.1"), da Wizards of the Coast LLC, disponível em https://www.dndbeyond.com/srd, sob a licença Creative Commons Atribuição 4.0 Internacional (https://creativecommons.org/licenses/by/4.0/legalcode). A tradução não é oficial.'),
-      FICHA_SOZINHA ? '' : linhaBotoes(botaoFolha('Abrir o Rolador de Dados', 'principal', () => irParaApp('../index.html'))));
+      FICHA_SOZINHA ? linhaBotoes(botaoFolha('Procurar atualização', 'principal', () => fecharFolha(() => procurarAtualizacao(true))))
+        : linhaBotoes(botaoFolha('Abrir o Rolador de Dados', 'principal', () => irParaApp('../index.html'))));
   });
+}
+
+// ---------- Atualizar o app (só no APK da Ficha) ----------
+// As versões ficam na página Releases do GitHub com a etiqueta ficha-vN. O app confere
+// sozinho a cada 12 h (aviso com BAIXAR) e também por ⋮ → Atualizar o app.
+const RELEASES_FICHA = 'https://api.github.com/repos/fabricio1974/rolador-de-dados/releases?per_page=30';
+const CHAVE_VERIFICACAO = 'ficha.ultimaVerificacao';
+function versaoNovaDaFicha(releases) {
+  let melhor = null;
+  for (const r of Array.isArray(releases) ? releases : []) {
+    const m = r && typeof r.tag_name === 'string' && r.tag_name.match(/^ficha-v(\d+)$/);
+    const apk = m && Array.isArray(r.assets) && r.assets.find(a => a && /\.apk$/.test(a.name || '') && a.browser_download_url);
+    if (apk && Number(m[1]) > Number(VERSAO_FICHA) && (!melhor || Number(m[1]) > melhor.versao)) melhor = { versao: Number(m[1]), url: apk.browser_download_url };
+  }
+  return melhor;
+}
+async function procurarAtualizacao(manual = false) {
+  if (!FICHA_SOZINHA) { if (manual) avisar('No site a ficha já se atualiza sozinha.'); return; }
+  if (!manual && Date.now() - Number(ler(CHAVE_VERIFICACAO, 0)) < 12 * 3600 * 1000) return;
+  gravar(CHAVE_VERIFICACAO, Date.now());
+  if (manual) avisar('Procurando versão nova...');
+  let nova = null, ok = false;
+  try {
+    const r = await fetch(RELEASES_FICHA, { headers: { Accept: 'application/vnd.github+json' } });
+    ok = r.ok;
+    if (r.ok) nova = versaoNovaDaFicha(await r.json());
+  } catch { ok = false; }
+  if (nova) {
+    const baixar = await dialogo('Versão nova da Ficha', (corpo) => corpo.append(
+      el('p', 'dialogo-dica', `A versão ${nova.versao} está pronta (você tem a ${VERSAO_FICHA}). Toque em Baixar, abra o arquivo baixado e instale por cima: suas fichas continuam salvas.`)),
+      [{ texto: 'Depois', valor: false }, { texto: 'Baixar', valor: true }]);
+    // Endereço externo: no APK o Capacitor abre no navegador do celular, que baixa o arquivo.
+    if (baixar) location.href = nova.url;
+  } else if (manual) avisar(ok ? `Você já tem a versão mais nova (${VERSAO_FICHA}).` : 'Não consegui verificar agora. Confira a internet.');
+}
+if (FICHA_SOZINHA) {
+  document.querySelectorAll('[data-menu="atualizar"]').forEach(b => { b.hidden = false; });
+  setTimeout(() => procurarAtualizacao(false), 3000);
 }
 
 function abrirMenu() {
@@ -1363,6 +1414,7 @@ $('menu').addEventListener('click', (ev) => {
     nivel: subirDeNivel, descanso: folhaDescanso, exportar: folhaExportar,
     importar: () => $('arquivo-importar').click(), restaurar: folhaRestaurar,
     rolador: () => irParaApp('../index.html'), ajuda: folhaAjuda, sobre: folhaSobre,
+    atualizar: () => procurarAtualizacao(true),
   };
   depoisDeVoltar = b ? acoes[b.dataset.menu] : null;
   voltar();

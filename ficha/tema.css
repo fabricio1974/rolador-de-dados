@@ -331,7 +331,8 @@ body:has(.pagina input:focus, .pagina textarea:focus) .abas { display: none; }
 /* Moedas: valores longos encolhem em vez de cortar */
 .moeda input { font-size: clamp(1rem, 5vw, 1.5rem); min-width: 0; }
 /* Segmento com uma só opção continua ocupando espaço (a página não pula) */
-.segmento.so-um button { visibility: hidden; }
+/* Segmento com uma só opção (Magias): mostra o nome dela, sem buraco no topo */
+.segmento.so-um button { pointer-events: none; }
 /* Alvos de toque de pelo menos 40px */
 .cab-botao, .botao-tracejado, .chip-acao, .pilula-acao { min-height: 40px; }
 .acord-cab { min-height: 44px; }
@@ -358,7 +359,7 @@ body:has(.pagina input:focus, .pagina textarea:focus) .abas { display: none; }
 .tirar-x { min-width: 40px; min-height: 40px; }
 .segmento-bonus button, .bonus-seg button { min-width: 40px; }
 @media (orientation: landscape) and (max-height: 500px) {
-  .segmento.so-um { display: none; }
+
   .barra { padding-top: 4px; padding-bottom: 4px; }
   .menu button { padding-top: 8px; padding-bottom: 8px; }
 }
@@ -388,3 +389,45 @@ body:has(#folha:not([hidden])) .snackbar { bottom: auto; top: calc(var(--seg-top
 
 /* APK só da Ficha: sem o botão d20, as abas de baixo ficam em 4 colunas */
 html[data-sozinha="1"] .abas { grid-template-columns: repeat(4, 1fr); }
+
+/* ---------- Poções e linhas do equipamento ---------- */
+.item-equip { min-height: 52px; padding: 4px 0; gap: 8px; }
+.qtd-equip { gap: 4px; }
+.qtd-equip button { width: 38px; height: 38px; font-size: 1.2rem; }
+.qtd-equip span { min-width: 2.6em; }
+.grupo-pocoes {
+  display: flex; justify-content: space-between; align-items: baseline; margin: 10px 0 2px; padding-bottom: 4px;
+  border-bottom: 1px solid var(--linha2); color: var(--ouro); font-weight: 700; font-size: .9rem; letter-spacing: .02em;
+}
+.grupo-pocoes:first-child { margin-top: 0; }
+.grupo-pocoes small { color: var(--mu); font-weight: 400; font-size: .78rem; }
+.usar-pocao {
+  flex: none; min-height: 38px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--ouro);
+  color: var(--ouro); font-size: .85rem; font-weight: 600;
+}
+.usar-pocao:active { background: #1a1a1a; }
+.equip-rodape .botao { min-height: 40px; padding: 8px 16px; background: var(--sup2); color: var(--tx); border: 1px solid var(--linha2); }
+@media (max-width: 360px) {
+  .qtd-equip button { width: 34px; height: 34px; }
+  .usar-pocao { padding: 0 9px; }
+}
+
+/* ---------- Tamanhos e alinhamento (revisão geral) ---------- */
+.segmento button { height: 40px; padding: 0 16px; font-size: .9rem; display: inline-flex; align-items: center; justify-content: center; }
+.abas button { min-height: 48px; display: flex; align-items: center; justify-content: center; }
+.ficha-chip { height: 40px; padding: 0 14px; font-size: .85rem; justify-content: center; }
+.fichas { gap: 8px; }
+.tirar-x { min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.cartao-texto .escolher, .linha-kv .escolher, .escolher { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+.item-equip .abrir-item { min-height: 44px; justify-content: center; }
+.usar-pocao { width: 66px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.qtd-equip span { min-width: 2.2em; }
+@media (max-width: 360px) {
+  .usar-pocao { width: 56px; }
+  .segmento button { padding: 0 12px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .segmento button { height: 36px; }
+  .abas button { min-height: 40px; }
+}
+.fichas .ficha-chip { flex: 1 1 auto; }

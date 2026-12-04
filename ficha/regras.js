@@ -330,7 +330,7 @@ function limparAtaque(a) {
 
 // ---------- Equipamento (inventário por categoria) ----------
 const CATEGORIAS_ITEM = [
-  ['armas', 'Armas'], ['armaduras', 'Armaduras'], ['magicos', 'Mágicos'],
+  ['armas', 'Armas'], ['armaduras', 'Armaduras'], ['magicos', 'Mágicos'], ['pocoes', 'Poções'],
   ['consumiveis', 'Consumíveis'], ['ferramentas', 'Ferramentas'], ['diversos', 'Diversos'],
 ];
 const MAX_SINTONIZADOS = 3;   // regra 2024: até 3 itens mágicos sintonizados
@@ -341,6 +341,7 @@ function limparItem(i) {
     qtd: inteiro(i.qtd, 1, 0, 9999),
     categoria: CATEGORIAS_ITEM.some(c => c[0] === i.categoria) ? i.categoria : 'diversos',
     notas: texto(i.notas, 2000),
+    local: texto(i.local, 40),          // Poções: onde está (Cinto, Mochila...), para agrupar
     foto: texto(i.foto, 40),             // id de uma foto da Galeria (imagem do item)
     sintonizado: i.sintonizado === true,
     equipado: i.equipado === true,
@@ -552,6 +553,22 @@ function caracteristicasPandora() {
   lista.push({ nome: 'Iniciado em Magia (Clérigo)', origem: 'Talento', descricao: ini ? ini.descricao : 'Dois truques e uma magia de nível 1 de Clérigo.' });
   return lista.map(c => ({ nome: c.nome, origem: c.origem, descricao: c.descricao || '' }));
 }
+// Poções da Pandora (da ficha antiga), já separadas por onde estão.
+function pocoesPandora() {
+  const cinto = 'Cinto de poções', bolsa = 'Mochila de Carga';
+  return [
+    { nome: 'Poção de Cura', qtd: 1, local: cinto, notas: 'Cura 2d4+2' },
+    { nome: 'Poção de Cura Maior', qtd: 2, local: cinto, notas: 'Cura 4d4+4' },
+    { nome: 'Veneno Avançado', qtd: 1, local: cinto, notas: '3d4 de veneno' },
+    { nome: 'Óleo Escorregadio', qtd: 1, local: cinto },
+    { nome: 'Poção de Visão no Escuro', qtd: 0, local: cinto, notas: '1 hora' },
+    { nome: 'Poção de Resistência (Ácido)', qtd: 0, local: cinto },
+    { nome: 'Poção de Cura', qtd: 8, local: bolsa, notas: 'Cura 2d4+2' },
+    { nome: 'Poção do Crescimento', qtd: 1, local: bolsa },
+    { nome: 'Poção de Escalada', qtd: 2, local: bolsa },
+    { nome: 'Gristaline', qtd: 1, local: bolsa },
+  ].map(x => limparItem({ ...x, categoria: 'pocoes' }));
+}
 function exemploPandora() {
   const talento = 'Talento: Iniciado em Magia (Clérigo)';
   return limparPersonagem({
@@ -592,6 +609,7 @@ function exemploPandora() {
       { nome: 'Passo Nebuloso', nivel: 2, ref: 'passo-nebuloso' },
     ],
     caracteristicas: caracteristicasPandora(),
+    equipamentos: pocoesPandora(),
     moedas: { po: 9, pp: 9 },
     textos: {
       caracteristicas: 'Bônus de Fábio:\nDestreza\n- Armaduras leves.\n- Espada longa / katanas.\n- Ferramentas de ladrão.\nConstituição\n- CON × Nível em PV temporários.\nInteligência\n- Kit de herbalismo (5 PO).\n- Kit de veneno (50 PO).\n- Kit de alquimista (50 PO).\nSabedoria\n- Kit de navegador (25 PO).\n\nHumana:\n- Após o Descanso Longo, ganho Inspiração Heroica.\n\nTalentos:\n- Sorte: rerrolar o d20, Proficiência × por dia.\n- Iniciado em Magia (Clérigo).\n\nMaga:\n- Recuperação Arcana (recupero espaços de magia até nível/2).\n- Adivinho: metade do ouro e do tempo para copiar magias de Adivinhação.\n- Presságios: influencia jogadas de ataque, salvaguardas e testes.',

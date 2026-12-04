@@ -174,11 +174,12 @@ teste('recursos de classe e espaços por tipo', () => {
 });
 
 teste('equipamento por categoria', () => {
-  assert.deepStrictEqual(pandora.equipamentos, []);
+  assert.strictEqual(pandora.equipamentos.filter(i => i.categoria === 'pocoes').length, 10);   // poções da Pandora, por lugar
+  assert.deepStrictEqual([...new Set(pandora.equipamentos.map(i => i.local))], ['Cinto de poções', 'Mochila de Carga']);
   const x = R.limparPersonagem({ ...pandora, equipamentos: [{ nome: 'Poção de Cura', qtd: 3, categoria: 'consumiveis' }, { nome: 'Anel', categoria: 'magicos', sintonizado: true },
     { nome: '', qtd: -2, categoria: 'xyz' }, null] });
   assert.strictEqual(x.equipamentos.length, 4);
-  assert.deepStrictEqual(x.equipamentos[2], { nome: 'Item', qtd: 0, categoria: 'diversos', notas: '', foto: '', sintonizado: false, equipado: false });
+  assert.deepStrictEqual(x.equipamentos[2], { nome: 'Item', qtd: 0, categoria: 'diversos', notas: '', local: '', foto: '', sintonizado: false, equipado: false });
   assert.deepStrictEqual(R.limparPersonagem({ albuns: [' Mapas ', 'Mapas', '', 'Itens', 5] }).albuns, ['Mapas', 'Itens']);
   assert.strictEqual(R.sintonizados(x), 1);
   assert.deepStrictEqual(R.limparPersonagem(x).equipamentos, x.equipamentos);

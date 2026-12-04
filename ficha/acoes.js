@@ -106,8 +106,8 @@ function desenharAcoes() {
   });
   // Poções no inventário: beber é Ação Bônus (cura rola sozinha e gasta uma).
   p.equipamentos.forEach((it, i) => {
-    if (!/po[cç][aã]o/i.test(it.nome) || it.qtd <= 0) return;
-    secoes.bonus.push(pilula(`Beber: ${it.nome}`, `×${it.qtd}`, () => beberPocao(i)));
+    if (it.qtd <= 0 || !(it.categoria === 'pocoes' || /po[cç][aã]o/i.test(it.nome))) return;
+    secoes.bonus.push(pilula(`${/po[cç][aã]o/i.test(it.nome) ? 'Beber' : 'Usar'}: ${it.nome}`, `×${it.qtd}`, () => beberPocao(i)));
   });
 
   // Presságios (Adivinho): os d20 guardados, toque para marcar como usado.
@@ -171,8 +171,9 @@ function regraAcao(nome, texto) {
 async function beberPocao(i) {
   const it = p.equipamentos[i];
   const cura = POCOES.find(([re]) => re.test(it.nome));
-  const ok = await dialogo(`Beber ${it.nome}?`, (corpo) => corpo.append(el('p', 'dialogo-dica',
-    `Ação Bônus. Restam ${it.qtd}.` + (cura ? ` Cura ${cura[1]}: role e digite quanto curou.` : ''))), [{ texto: 'Cancelar', valor: false }, { texto: 'Beber', valor: true }]);
+  const beber = /po[cç][aã]o/i.test(it.nome);
+  const ok = await dialogo(`${beber ? 'Beber' : 'Usar'} ${it.nome}?`, (corpo) => corpo.append(el('p', 'dialogo-dica',
+    `${beber ? 'Ação Bônus. ' : ''}Restam ${it.qtd}.` + (cura ? ` Cura ${cura[1]}: role e digite quanto curou.` : '') + (it.notas ? `\n${it.notas}` : ''))), [{ texto: 'Cancelar', valor: false }, { texto: beber ? 'Beber' : 'Usar', valor: true }]);
   if (!ok) return;
   const antes = structuredClone(p);
   const alvo = p;
