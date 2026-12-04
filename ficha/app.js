@@ -1023,6 +1023,11 @@ function folhaMagia(i) {
         : botaoFolha('Sem espaço (Assinatura)', '', () => fecharFolha(() => lancarMagia(i, 'assinatura'))));
     }
     // Ritual: preparada, ou qualquer uma do grimório para o Mago (Adepto de Rituais).
+    // Talento e espécie: uma vez por Descanso Longo sem espaço.
+    if (m.nivel > 0 && deTalento(m)) {
+      extras.push(m.livreUsada ? botaoFolha('Uso sem espaço gasto', 'apagado', () => avisar('Volta depois de um Descanso Longo.'))
+        : botaoFolha('Sem espaço (1× por Descanso Longo)', '', () => fecharFolha(() => lancarMagia(i, 'gratis'))));
+    }
     if (ref && ref.ritual && (m.preparada || nivelNaClasse('mago'))) extras.push(botaoFolha('Como Ritual (+10 min)', '', () => fecharFolha(() => lancarMagia(i, 'ritual'))));
     if (m.nivel > 0 && !m.preparada && !m.especial) corpo.append(dica('Não preparada: marque como preparada para lançar com espaço.'));
     if (m.especial) corpo.prepend(el('p', 'selo-especial', m.especial === 'maestria' ? '★ Maestria em Magia: sempre preparada' : '★ Magia Assinatura: sempre preparada'));
@@ -1114,7 +1119,8 @@ function folhaDescanso() {
           const antes = structuredClone(p);
           p.recursos = descansarRecursos(p.recursos, false);
           salvar(); desenhar();
-          await dialogoDadosVida();
+          devolverEspacosDoPacto();                  // Bruxo: Magia de Pacto volta no descanso curto
+          while (await dialogoDadosVida() === 'gastou') { /* gastou um dado: pode gastar outro */ }
           await descansoCurtoDoMago(true);
           avisar('Descanso curto feito', 'Desfazer', () => {
             const k = personagens.indexOf(p);

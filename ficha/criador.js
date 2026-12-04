@@ -314,7 +314,9 @@ function criarPersonagem(e) {
   for (const t of especie.tracos) p.caracteristicas.push({ nome: t.nome, origem: `Espécie: ${especie.nome}`, descricao: t.descricao });
   if (e.sub) {
     const s = SUBESPECIES[especie.id];
-    p.caracteristicas.push({ nome: e.sub, origem: `${s.rotulo} (${especie.nome})`, descricao: (especie.tracos.find(t => t.nome === s.traco) || { descricao: '' }).descricao });
+    const textoTraco = (especie.tracos.find(t => t.nome === s.traco) || { descricao: '' }).descricao;
+    p.caracteristicas.push({ nome: e.sub, origem: `${s.rotulo} (${especie.nome})`, descricao: trechoDaOpcao(textoTraco, s.opcoes, e.sub) });
+    if (e.sub === 'Elfo da Floresta') p.deslocamentos.andar.base = 10.5;
   }
   const talento = D5.talentos.find(x => x.id === ant.talento);
   if (talento) p.caracteristicas.push({ nome: talento.nome, origem: `Antecedente: ${ant.nome}`, descricao: talento.descricao });

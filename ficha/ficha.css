@@ -928,3 +928,5 @@ body.com-selecao .snackbar { bottom: calc(76px + var(--seg-baixo)); }
   .dialogo { max-width: calc(100vw - 16px); }
   .dialogo .linha-atributo-criador button, .dialogo .botoes-atributo button { min-width: 32px; padding: 0 6px; }
 }
+.linha-mago.ativo small { color: #2e7d32; font-weight: 600; }
+@media (max-width: 380px) { .nivel-magia { margin-left: 14px; margin-right: 14px; } }

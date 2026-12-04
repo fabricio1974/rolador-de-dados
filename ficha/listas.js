@@ -331,7 +331,15 @@ function desenharCaracteristicas() {
   novo.append(
     add('+ Talento', async () => {
       const t = await escolherTalento('Origem');
-      if (t) comDesfazer(`${t.nome} adicionado`, () => p.caracteristicas.push({ nome: t.nome, origem: 'Talento', descricao: t.descricao }));
+      if (!t) return;
+      const antes = structuredClone(p);
+      p.caracteristicas.push({ nome: t.nome, origem: 'Talento', descricao: t.descricao });
+      salvar(); desenhar();
+      await aoGanharTalento(t);                       // perícias, PV, iniciativa, magias do talento
+      avisar(`${t.nome} adicionado`, 'Desfazer', () => {
+        const k = personagens.indexOf(p); if (k < 0) return;
+        personagens[k] = antes; p = antes; salvar(); desenhar(true);
+      });
     }),
     add('+ Outra', () => editarCaracteristica(null)));
   caixa.append(novo);
@@ -483,7 +491,12 @@ function verCaracteristica(i) {
     if (c.origem) corpo.append(dica(c.origem));
     for (const par of (c.descricao || 'Sem descrição. Toque em Editar para escrever o que ela faz.').split(/\n\n+/)) corpo.append(el('p', 'notas-magia', par));
     corpo.append(linhaBotoes(
-      botaoFolha('Remover', 'perigo', () => fecharFolha(() => comDesfazer(`${c.nome} removida`, () => p.caracteristicas.splice(i, 1)))),
+      botaoFolha('Remover', 'perigo', () => fecharFolha(() => {
+        // Talento com efeito na ficha: desfaz o que dá (PV, iniciativa, deslocamento) e avisa do resto.
+        const t = /^Talento|^Antecedente|Versátil/.test(c.origem) && D5.talentos.find(x => x.nome === c.nome);
+        const resto = t ? efeitoQueFica(t) : '';
+        comDesfazer(`${c.nome} removida${resto ? '. ' + resto : ''}`, () => { if (t) desfazerEfeitoDoTalento(t); p.caracteristicas.splice(i, 1); });
+      })),
       botaoFolha('Editar', '', () => editarCaracteristica(i))));
   });
 }

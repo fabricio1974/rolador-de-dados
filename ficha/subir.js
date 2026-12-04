@@ -377,7 +377,9 @@ function contagemMagias() {
 function atualizarConjuracao() {
   const conjuradoras = p.classes.filter(c => { const d = classeDoSRD(c.id); return d && d.conjuracao; });
   if (conjuradoras.length) {
-    p.conjuracao.nivel = conjuradoras.reduce((s, c) => s + c.nivel, 0);
+    // Nível de conjurador: Bruxo (Magia de Pacto) só conta se for a única classe que conjura.
+    const semPacto = conjuradoras.filter(c => classeDoSRD(c.id).conjuracao.tipo !== 'pacto');
+    p.conjuracao.nivel = (semPacto.length ? semPacto : conjuradoras).reduce((s, c) => s + c.nivel, 0);
     if (!p.magias.length) p.conjuracao.atributo = classeDoSRD(conjuradoras[0].id).conjuracao.atributo;
   }
   const novos = espacosPorTipo(p, D5);

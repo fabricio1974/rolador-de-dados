@@ -309,6 +309,7 @@ async function dialogoDadosVida() {
   avisar(`+${cura} PV (${p.pv}/${p.pvMax})`, 'Desfazer', () => {
     const k = personagens.indexOf(p); personagens[k] = antes; p = antes; salvar(); desenhar(true);
   });
+  return 'gastou';
 }
 
 // ---------- Topo da página de ataques: atributo em destaque e recursos de classe ----------
