@@ -142,7 +142,8 @@ window.addEventListener('popstate', (ev) => {
   while (camadas.length > nivel) camadas.pop()();
   const foco = focosAntes[camadas.length];
   focosAntes.length = camadas.length;
-  if (foco && foco.isConnected && foco.focus) try { foco.focus({ preventScroll: true }); } catch { /* sem foco */ }
+  // (campo de texto não: no celular abriria o teclado sozinho)
+  if (foco && foco.isConnected && foco.focus && !/^(INPUT|TEXTAREA|SELECT)$/.test(foco.tagName)) try { foco.focus({ preventScroll: true }); } catch { /* sem foco */ }
   if (depoisDeVoltar) { const f = depoisDeVoltar; depoisDeVoltar = null; f(); }
 });
 if (history.state && history.state.camada > 0) history.go(-history.state.camada);
