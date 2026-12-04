@@ -33,6 +33,7 @@ function dialogo(titulo, montar, botoes) {
     if (h) { h.id = 'dlg-' + Math.random().toString(36).slice(2, 8); h.tabIndex = -1; caixa.setAttribute('aria-labelledby', h.id); caixa.append(h); }
     const corpo = el('div', 'dialogo-corpo');
     const ctx = { valor: null, corpo, botoes: {} };
+    let porBotao = false;
     const fechar = (valor) => { resultado = valor; voltar(); };
     ctx.fechar = fechar;
     const rodape = el('div', 'dialogo-botoes');
@@ -42,6 +43,7 @@ function dialogo(titulo, montar, botoes) {
       x.addEventListener('click', () => {
         const v = typeof b.valor === 'function' ? b.valor(ctx) : b.valor;
         if (v === undefined) return;   // undefined = não fecha (ex.: falta escolher algo)
+        porBotao = true;
         fechar(v);
       });
       ctx.botoes[b.id || b.texto] = x;
@@ -55,7 +57,14 @@ function dialogo(titulo, montar, botoes) {
     // O 2º toque de um toque duplo (ex.: no "+ Álbum") não fecha o diálogo que acabou de abrir.
     const aberto = performance.now();
     fundo.addEventListener('click', (ev) => { if (ev.target === fundo && performance.now() - aberto > 350) fechar(null); });
-    abrirCamada(() => { fundo.remove(); resolve(resultado); });
+    // Editores com um só botão "Concluído": voltar ou tocar fora também salva (não perde o que mudou).
+    const salvaAoSair = botoes.length === 1 && botoes[0].texto === 'Concluído' && typeof botoes[0].valor === 'function';
+    abrirCamada(() => {
+      if (!porBotao && salvaAoSair && resultado === null) {
+        try { const v = botoes[0].valor(ctx); if (v !== undefined) resultado = v; } catch { /* inválido: descarta */ }
+      }
+      fundo.remove(); resolve(resultado);
+    });
     // O foco vai para o diálogo (o Tab não anda mais pela página de trás).
     // (no título, não num campo: no celular isso abriria o teclado sozinho)
     const foco = caixa.contains(document.activeElement) ? null : h || rodape.lastElementChild;
@@ -111,7 +120,7 @@ async function subirUmNivel() {
   const qual = await dialogo(`Subir ${p.nome} de nível?`, (corpo, ctx) => {
     ctx.valor = '0';
     corpo.append(radios(opcoes, '0', (v) => { ctx.valor = v; }));
-  }, [{ texto: 'Cancelar', valor: null }, { texto: 'Aplicar', valor: (ctx) => ctx.valor }]);
+  }, [{ texto: 'Cancelar', valor: null }, { texto: 'Continuar', valor: (ctx) => ctx.valor }]);
   if (qual === null) return;
 
   let alvo;

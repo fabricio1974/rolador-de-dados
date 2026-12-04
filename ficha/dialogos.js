@@ -166,8 +166,8 @@ async function editarCA() {
   const ok = await dialogo('Classe de Armadura', (corpo, ctx) => {
     const a = structuredClone(p.armadura);
     const azul = valorAzul('');
-    const base = campoSub('Bônus da Armadura', a.base);
-    const escudo = campoSub('Bônus do Escudo', a.escudo);
+    const base = campoSub('Armadura', a.base);
+    const escudo = campoSub('Escudo', a.escudo);
     const des = campoSub('Mod. Des', modDe(p, 'des'), { cinza: true });
     const maxDes = campoSub('Máx. Des', maxDestreza(a.tipo), { cinza: true });
     const mod = campoSub('Bônus Extra', a.mod);
@@ -335,8 +335,8 @@ async function editarDestaque() {
     tipoR.classList.add('radios-linha');
     const resetR = radios([['curto', 'Curto'], ['longo', 'Longo'], ['nunca', 'Nunca']], 'longo', (v) => { reset = v; atualizarCinza(); });
     resetR.classList.add('radios-linha', 'radios-em-pe');
-    const recC = campoSub('Recupera no Curto', 0);
-    const recL = campoSub('Recupera no Longo', 0);
+    const recC = campoSub('Volta no Curto', 0);
+    const recL = campoSub('Volta no Longo', 0);
     const campos = el('div', 'campos-recurso');
     const linhaReset = el('div', 'linha-reset');
     const colReset = el('div');

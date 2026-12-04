@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '4';
+const VERSAO_FICHA = '5';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -249,7 +249,7 @@ function marcarAbas() {
       b.addEventListener('click', () => irParaPagina(idxDe(id), Math.abs(distanciaPagina(idxDe(id))) <= 1));
       return b;
     }));
-    seg.hidden = g[1].length < 2;
+    seg.classList.toggle('so-um', g[1].length < 2);
   }
   for (const b of seg.children) b.classList.toggle('ativo', idxDe(b.dataset.pagina) === paginaIdx);
 }
@@ -413,7 +413,7 @@ function abrirFolha(titulo, montar) {
   corpo.scrollTop = 0;
   const primeiro = corpo.querySelector('[data-foco]');
   if (!primeiro) $('folha-titulo').focus({ preventScroll: true });   // leitor de tela começa pela folha
-  if (primeiro) setTimeout(() => { primeiro.focus(); if (primeiro.select) primeiro.select(); }, 60);
+  if (primeiro) setTimeout(() => { primeiro.focus(); if (primeiro.select && !primeiro.value) primeiro.select(); }, 60);
 }
 // Fecha a folha (se aberta) e depois faz "depois".
 function fecharFolha(depois = null) {
@@ -688,9 +688,11 @@ function desenharPrincipal() {
   const cab = el('div', 'atr-cab');
   cab.append(el('span', '', ''), el('span', '', 'valor'), el('span', '', 'mod'), el('span', '', 'salv'));
   corpo.append(cab);
+  // Destaque: o atributo mais alto (o principal da maioria das classes).
+  const maiorAtr = ordemAtributos.reduce((a, b) => (p.atributos[b] > p.atributos[a] ? b : a));
   for (const id of ordemAtributos) {
     const nome = NOME_ATRIBUTO[id];
-    const linha = el('div', 'linha-atr' + (id === p.atributoDestaque ? ' destaque' : ''));
+    const linha = el('div', 'linha-atr' + (id === maiorAtr ? ' destaque' : ''));
     const b = botao('atr-teste', [el('span', 'atr-nome encaixar', nome), el('span', 'atr-valor', String(p.atributos[id])), el('span', 'atr-mod num-serif', comSinal(modDe(p, id)))], editarAtributos, editarAtributos);
     b.setAttribute('aria-label', `${nome}: valor ${p.atributos[id]}, modificador ${comSinal(modDe(p, id))}. Editar atributos`);
     const sv = botao('atr-salv' + (p.salvaguardas[id] ? ' prof' : ''), [comSinal(salvaguarda(p, id))], editarAtributos, editarAtributos);
@@ -719,7 +721,7 @@ function desenharPericias() {
     }
     pg.append(acordeao('pericias', atr,
       [el('span', 'acord-mod num-serif', comSinal(modDe(p, atr))), el('span', 'acord-nome', NOME_ATRIBUTO[atr]), el('span', 'acord-info', `${lista.length}${nProf ? ' · ' + nProf + ' prof.' : ''}`)],
-      corpo, false, editarAtributos));
+      corpo, true, editarAtributos));
   }
   const leg = el('p', 'passiva');
   leg.append(el('span', 'pdot prof'), 'proficiente  ', el('span', 'pdot espec'), 'especialista · ', `Percepção passiva ${percepcaoPassiva(p)}`);
@@ -845,7 +847,7 @@ function desenharMagias() {
     corpo.append(nova);
     const prepN = doNivel.filter(([m]) => m.preparada || m.especial).length;
     pg.append(acordeao('magias', 'n' + n,
-      [el('span', 'acord-nome', ORDINAIS[n]), el('span', 'acord-info', n === 0 ? String(doNivel.length) : `${prepN}/${doNivel.length} prep.`)],
+      [el('span', 'acord-nome', ORDINAIS[n]), el('span', 'acord-info', n === 0 ? String(doNivel.length) : `${doNivel.length} · ${prepN} prep.`)],
       corpo, n <= 1, () => editarNivelMagia(n)));
   }
 }
@@ -861,6 +863,7 @@ const crescerTexto = CSS.supports('field-sizing', 'content') ? () => {} : (t) =>
 function campoTextoDe(id) {
   const t = areaTexto(p.textos[id]);
   t.rows = 1;
+  t.placeholder = 'Toque para escrever';
   t.addEventListener('input', () => { p.textos[id] = t.value; crescerTexto(t); salvarDepois(); });
   return t;
 }
@@ -876,8 +879,9 @@ function desenharDetalhes() {
   const pg = $('pg-detalhes');
   const rolagemAntes = pg.scrollTop;
   pg.replaceChildren();
-  const campoLinha = (chave, rotulo, tipo = 'text') => {
+  const campoLinha = (chave, rotulo, tipo = 'text', dicaVazio = 'Toque para escrever') => {
     const i = entrada(p[chave], tipo);
+    if (tipo !== 'number') i.placeholder = dicaVazio;
     if (tipo === 'number') i.inputMode = 'numeric';
     i.setAttribute('aria-label', rotulo);
     i.addEventListener('input', () => {
@@ -899,7 +903,7 @@ function desenharDetalhes() {
   classe.id = 'det-classe';
   corpo.append(linha('Classe', classe), linha('Espécie', campoLinha('raca', 'Espécie'), escolherEspecie),
     linha('Antecedente', campoLinha('antecedente', 'Antecedente'), escolherAntecedente),
-    linha('Alinhamento', campoLinha('alinhamento', 'Alinhamento')), linha('Experiência', campoLinha('xp', 'Experiência', 'number')));
+    linha('Alinhamento', campoLinha('alinhamento', 'Alinhamento', 'text', 'Ex.: Neutra e Boa')), linha('Experiência', campoLinha('xp', 'Experiência', 'number')));
   quem.append(corpo);
   pg.append(quem);
 
@@ -1018,7 +1022,7 @@ function folhaProficiencia() {
 
 function editarArma(i, modelo = null) {
   const a = i === null ? limparAtaque(modelo || { nome: '', atributo: 'for', dano: '1d8' }) : structuredClone(p.ataques[i]);
-  const nome = entrada(i === null && !modelo ? '' : a.nome, 'text', { foco: true, maxLength: 60, placeholder: 'Ex.: Espada Longa' });
+  const nome = entrada(i === null && !modelo ? '' : a.nome, 'text', { foco: i === null && !modelo, maxLength: 60, placeholder: 'Ex.: Espada Longa' });
   const alcance = entrada(a.alcance, 'text', { maxLength: 30, placeholder: '1,5 m' });
   const tipo = entrada(a.tipo, 'text', { maxLength: 30, placeholder: 'Cortante' });
   const atr = selecao(opcoesAtributos(true), a.atributo);
@@ -1130,7 +1134,7 @@ function folhaMagia(i) {
 
 function editarMagia(i, nivelNovo = 0) {
   const m = i === null ? limparMagia({ nome: '', nivel: nivelNovo }) : structuredClone(p.magias[i]);
-  const nome = entrada(i === null ? '' : m.nome, 'text', { foco: true, maxLength: 80, placeholder: 'Ex.: Bola de Fogo (V, S, M)' });
+  const nome = entrada(i === null ? '' : m.nome, 'text', { foco: i === null, maxLength: 80, placeholder: 'Ex.: Bola de Fogo (V, S, M)' });
   const nivel = selecao(ORDINAIS.map((o, n) => [String(n), n ? o : 'Truque']), String(m.nivel));
   const prep = marcar('Preparada', m.preparada);
   const atq = marcar(`Rola o Ataque Mágico (1d20${comSinal(ataqueMagia(p))})`, m.ataque);

@@ -19,8 +19,8 @@ const CUSTO_PONTOS = { 8: 0, 9: 1, 10: 2, 11: 3, 12: 4, 13: 5, 14: 7, 15: 9 };
 const VOLTAR = 'voltar';
 
 async function novoPersonagemComCriador() {
-  const usar = await dialogo('Usar o Criador de Personagem?', null,
-    [{ texto: 'Cancelar', valor: false }, { texto: 'Sim', valor: true }]);
+  const usar = await dialogo('Novo personagem', (corpo) => corpo.append(el('p', 'dialogo-dica', 'O Criador pergunta passo a passo (espécie, classe, antecedente, atributos...). A ficha em branco você preenche à mão. Toque fora para cancelar.')),
+    [{ texto: 'Ficha em branco', valor: false }, { texto: 'Usar o Criador', valor: true }]);
   if (usar === null) return;
   if (!usar) {
     const novo = novoPersonagem();
@@ -126,7 +126,7 @@ function passoAtributos(e) {
       linhas.replaceChildren(...ATRIBUTOS.map(a => {
         const l = el('div', 'linha-atributo-criador');
         const mais = el('button', 'botao-android pequeno', '+'); mais.type = 'button';
-        const menos = el('button', 'botao-android pequeno', '-'); menos.type = 'button';
+        const menos = el('button', 'botao-android pequeno', '−'); menos.type = 'button';
         mais.setAttribute('aria-label', `Aumentar ${a.nome}`);
         menos.setAttribute('aria-label', `Diminuir ${a.nome}`);
         mais.addEventListener('click', () => {
@@ -141,7 +141,7 @@ function passoAtributos(e) {
           else trocar(a.id, false);
           desenharValores();
         });
-        l.append(el('b', '', a.nome), mais, el('span', 'valor', String(valores[a.id])), menos);
+        l.append(el('b', '', a.nome), menos, el('span', 'valor', String(valores[a.id])), mais);
         return l;
       }));
     }
@@ -149,6 +149,7 @@ function passoAtributos(e) {
     desenharValores();
     ctx.ler = () => {
       if (metodo === 'compra' && gastos() > 27) { avisar('Passou de 27 pontos.'); return undefined; }
+      if (metodo === 'compra' && gastos() < 27) { avisar(`Ainda sobram ${27 - gastos()} pontos para gastar.`); return undefined; }
       e.metodo = metodo;
       e.valores = { ...valores };
       return true;
@@ -200,7 +201,8 @@ function passoPericias(e) {
       caixas.push({ id, c: l.caixa, doAnt });
       lista.append(l);
     }
-    corpo.append(lista, el('p', 'dialogo-dica', `Em cinza: perícias do antecedente (${ant.nome}).`));
+    corpo.append(lista);
+    if (caixas.some(x => x.doAnt)) corpo.append(el('p', 'dialogo-dica', `Em cinza: perícias do antecedente (${ant.nome}).`));
     atualizar();
     ctx.ler = () => {
       const escolhidas = caixas.filter(x => x.c.checked && !x.doAnt).map(x => x.id);

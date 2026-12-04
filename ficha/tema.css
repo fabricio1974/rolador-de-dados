@@ -312,3 +312,34 @@ input.sublinhado:focus { border-bottom-color: var(--ouro); }
   .abas .d20 { width: 46px; height: 46px; margin-top: -18px; }
   .segmento { padding-top: 6px; }
 }
+
+/* ---------- Ajustes de experiência (rodada 1) ---------- */
+.item-escolha { background: var(--sup); border-color: var(--linha); }
+.item-escolha small { color: var(--mu); }
+.topo-talentos { background: var(--sup2); }
+.caixa-verde.previa { background: var(--sup); border-color: var(--linha2); }
+.botoes-android button, .botao-icone { background: #222; color: var(--tx); border: 1px solid var(--linha2); box-shadow: none; }
+.botao-icone.verde { color: #7fbf8a; }
+.botao-icone.vermelho { color: #d97a7a; }
+.tirar { background: #222; color: var(--tx); border: 1px solid var(--linha2); min-width: 32px; min-height: 32px; }
+.aba-equip { background: none; border: 1px solid var(--linha2); color: var(--mu); }
+.aba-equip.ativa, .aba-equip.ativo { background: var(--tx); color: #000; border-color: var(--tx); }
+/* Categorias do equipamento quebram linha em vez de sumir pela direita */
+.abas-equip { flex-wrap: wrap; overflow: visible; row-gap: 6px; }
+/* Teclado aberto: as abas de baixo saem do caminho */
+body:has(.pagina input:focus, .pagina textarea:focus) .abas { display: none; }
+/* Moedas: valores longos encolhem em vez de cortar */
+.moeda input { font-size: clamp(1rem, 5vw, 1.5rem); min-width: 0; }
+/* Segmento com uma só opção continua ocupando espaço (a página não pula) */
+.segmento.so-um button { visibility: hidden; }
+/* Alvos de toque de pelo menos 40px */
+.cab-botao, .botao-tracejado, .chip-acao, .pilula-acao { min-height: 40px; }
+.acord-cab { min-height: 44px; }
+.linha-item { min-height: 40px; }
+@media (orientation: landscape) and (max-height: 500px) {
+  .anel-pv { width: 110px; height: 110px; }
+  .anel-dentro { width: 94px; height: 94px; }
+  .anel-dentro .pv { font-size: 2.1rem; }
+  .pagina { gap: 8px; }
+  .segmento button { padding-top: 4px; padding-bottom: 4px; }
+}
