@@ -394,6 +394,7 @@ function limparMagia(m) {
     especial: ['maestria', 'assinatura'].includes(m.especial) ? m.especial : '',
     origem: texto(m.origem, 20),        // classe que deu a magia (grimório do Mago)
     livreUsada: m.livreUsada === true,
+    extra: m.extra === true,            // magia a mais (talento, espécie, item): não conta no limite
   };
 }
 
@@ -553,21 +554,60 @@ function caracteristicasPandora() {
   lista.push({ nome: 'Iniciado em Magia (Clérigo)', origem: 'Talento', descricao: ini ? ini.descricao : 'Dois truques e uma magia de nível 1 de Clérigo.' });
   return lista.map(c => ({ nome: c.nome, origem: c.origem, descricao: c.descricao || '' }));
 }
+// Descrições das poções (SRD 5.2.1, em português; as que não são do SRD vêm da ficha da Pandora).
+const DESCRICOES_POCOES = {
+  'Poção de Cura': 'Comum. Ao beber, você recupera 2d4 + 2 Pontos de Vida. O líquido vermelho brilha quando agitado.',
+  'Poção de Cura Maior': 'Incomum. Ao beber, você recupera 4d4 + 4 Pontos de Vida. O líquido vermelho brilha quando agitado.',
+  'Poção de Escalada': 'Comum. Por 1 hora, você ganha Deslocamento de Escalada igual ao seu Deslocamento e tem Vantagem nos testes de Força (Atletismo) para escalar.',
+  'Poção do Crescimento': 'Incomum. Por 10 minutos, você recebe o efeito "aumentar" da magia Aumentar/Reduzir (sem precisar de Concentração).',
+  'Poção de Resistência (Ácido)': 'Incomum. Por 1 hora, você tem Resistência a dano Ácido.',
+  'Óleo Escorregadio': 'Incomum. Passar o óleo leva 10 minutos: uma criatura Média ou menor (com o que veste e carrega) recebe o efeito de Movimentação Livre por 8 horas. Ou derrame no chão (ação Usar Magia): cobre um quadrado de 3 m com o efeito de Graxa por 8 horas.',
+  'Poção de Visão no Escuro': 'Visão no Escuro por 1 hora.',
+  'Veneno Avançado': 'Veneno para arma: 3d4 de dano Venenoso.',
+};
 // Poções da Pandora (da ficha antiga), já separadas por onde estão.
 function pocoesPandora() {
   const cinto = 'Cinto de poções', bolsa = 'Mochila de Carga';
   return [
-    { nome: 'Poção de Cura', qtd: 1, local: cinto, notas: 'Cura 2d4+2' },
-    { nome: 'Poção de Cura Maior', qtd: 2, local: cinto, notas: 'Cura 4d4+4' },
-    { nome: 'Veneno Avançado', qtd: 1, local: cinto, notas: '3d4 de veneno' },
+    { nome: 'Poção de Cura', qtd: 1, local: cinto },
+    { nome: 'Poção de Cura Maior', qtd: 2, local: cinto },
+    { nome: 'Veneno Avançado', qtd: 1, local: cinto },
     { nome: 'Óleo Escorregadio', qtd: 1, local: cinto },
-    { nome: 'Poção de Visão no Escuro', qtd: 0, local: cinto, notas: '1 hora' },
+    { nome: 'Poção de Visão no Escuro', qtd: 0, local: cinto },
     { nome: 'Poção de Resistência (Ácido)', qtd: 0, local: cinto },
-    { nome: 'Poção de Cura', qtd: 8, local: bolsa, notas: 'Cura 2d4+2' },
+    { nome: 'Poção de Cura', qtd: 8, local: bolsa },
     { nome: 'Poção do Crescimento', qtd: 1, local: bolsa },
     { nome: 'Poção de Escalada', qtd: 2, local: bolsa },
     { nome: 'Gristaline', qtd: 1, local: bolsa },
-  ].map(x => limparItem({ ...x, categoria: 'pocoes' }));
+  ].map(x => limparItem({ ...x, categoria: 'pocoes', notas: DESCRICOES_POCOES[x.nome] || '' }));
+}
+// O resto do equipamento da Pandora (do texto da ficha antiga), cada coisa na sua aba.
+function itensPandora() {
+  return [
+    { nome: 'Adaga', qtd: 4, categoria: 'armas', notas: '1d4 Perfurante · Acuidade, Leve, Arremesso (6/18 m)' },
+    { nome: 'Espada Longa', qtd: 1, categoria: 'armas', notas: '1d8 Cortante · Versátil (1d10)' },
+    { nome: 'Arco Curto', qtd: 1, categoria: 'armas', notas: '1d6 Perfurante · Munição (24/96 m), Duas Mãos' },
+    { nome: 'Armadura de Couro Batido', qtd: 1, categoria: 'armaduras', equipado: true, notas: 'Leve · CA 12 + Des' },
+    { nome: 'Mochila de Carga (Bag of Holding)', qtd: 1, categoria: 'magicos', notas: 'Incomum. Por dentro: 60 cm de lado e 1,2 m de fundo; aguenta até 225 kg, sem passar de 1,8 m³. Pesa 2,25 kg, cheia ou vazia. Tirar um item dela é uma ação Usar. Rasgada ou sobrecarregada, é destruída e o conteúdo vai para o Plano Astral. Dentro de outro espaço extradimensional (Mochila Prática de Heward, Buraco Portátil), destrói os dois e abre um portal para o Plano Astral. Ar para 10 minutos, dividido entre quem estiver dentro. Anotado na ficha: (63).' },
+    { nome: 'Varinha', qtd: 1, categoria: 'magicos' },
+    { nome: 'Bracelete de alguém do navio', qtd: 1, categoria: 'magicos' },
+    { nome: 'Bracelete com ação', qtd: 1, categoria: 'magicos' },
+    { nome: 'Pergaminho de Necromancia (nível 5)', qtd: 1, categoria: 'consumiveis' },
+    { nome: 'Pergaminho de Bola de Fogo (nível 3)', qtd: 1, categoria: 'consumiveis' },
+    { nome: 'Frasco de água com gás', qtd: 1, categoria: 'consumiveis', notas: 'Ação Bônus: 1d4 PV temporários.' },
+    { nome: 'Frasco de gosma de mana', qtd: 2, categoria: 'consumiveis' },
+    { nome: 'Frasco de 20 litros de gosma de mana', qtd: 3, categoria: 'consumiveis' },
+    { nome: 'Frasco de 20 litros de água gaseificada', qtd: 2, categoria: 'consumiveis' },
+    { nome: 'Frasco de algo vivo', qtd: 1, categoria: 'consumiveis' },
+    { nome: 'Frasco de óleo', qtd: 2, categoria: 'consumiveis' },
+    { nome: 'Cantil de água de coco', qtd: 1, categoria: 'consumiveis' },
+    { nome: 'Ferramentas de Ladrão', qtd: 1, categoria: 'ferramentas' },
+    { nome: 'Kit de Jogos', qtd: 1, categoria: 'ferramentas' },
+    { nome: 'Kit de Sacerdote', qtd: 1, categoria: 'diversos' },
+    { nome: 'Casca de árvore (mapa)', qtd: 1, categoria: 'diversos' },
+    { nome: 'Frasco de tinta lacrado', qtd: 1, categoria: 'diversos' },
+    { nome: 'Cristais coloridos que brilham', qtd: 1, categoria: 'diversos' },
+  ].map(limparItem);
 }
 function exemploPandora() {
   const talento = 'Talento: Iniciado em Magia (Clérigo)';
@@ -594,7 +634,7 @@ function exemploPandora() {
       { nome: 'Raio de Gelo (V, S)', nivel: 0, ataque: true, rolagem: '1d8', ref: 'raio-de-gelo' },
       { nome: 'Proteção Contra Lâminas', nivel: 0, preparada: false, ref: 'protecao-contra-laminas' },
       { nome: 'Orientação (V, S)', nivel: 0, rolagem: '1d4', ref: 'orientacao', notas: talento },
-      { nome: 'Badalar Fúnebre (V, S)', nivel: 0, rolagem: '1d8' },
+      { nome: 'Badalar Fúnebre (V, S)', nivel: 0, rolagem: '1d8', notas: talento },
       { nome: 'Trovão (S)', nivel: 0, rolagem: '1d6' },
       { nome: 'Convocar Familiar (V, S, M) - 10 PO', nivel: 1, preparada: false, ref: 'convocar-familiar' },
       { nome: 'Escudo Arcano (V, S)', nivel: 1, ref: 'escudo-arcano' },
@@ -609,7 +649,7 @@ function exemploPandora() {
       { nome: 'Passo Nebuloso', nivel: 2, ref: 'passo-nebuloso' },
     ],
     caracteristicas: caracteristicasPandora(),
-    equipamentos: pocoesPandora(),
+    equipamentos: [...itensPandora(), ...pocoesPandora()],
     moedas: { po: 9, pp: 9 },
     textos: {
       caracteristicas: 'Bônus de Fábio:\nDestreza\n- Armaduras leves.\n- Espada longa / katanas.\n- Ferramentas de ladrão.\nConstituição\n- CON × Nível em PV temporários.\nInteligência\n- Kit de herbalismo (5 PO).\n- Kit de veneno (50 PO).\n- Kit de alquimista (50 PO).\nSabedoria\n- Kit de navegador (25 PO).\n\nHumana:\n- Após o Descanso Longo, ganho Inspiração Heroica.\n\nTalentos:\n- Sorte: rerrolar o d20, Proficiência × por dia.\n- Iniciado em Magia (Clérigo).\n\nMaga:\n- Recuperação Arcana (recupero espaços de magia até nível/2).\n- Adivinho: metade do ouro e do tempo para copiar magias de Adivinhação.\n- Presságios: influencia jogadas de ataque, salvaguardas e testes.',
@@ -644,6 +684,6 @@ if (typeof module !== 'undefined') {
     restanteRecurso, textoRecurso, descansarRecursos, limparRecurso, CATEGORIAS_ITEM, MAX_SINTONIZADOS, limparItem, sintonizados,
     nivelTotal, textoDadosDeVida, classeENivelDe, acharClasse, ESPACOS_COMPLETO, escalarEspaco, espacosDasClasses, aplicarEspacos,
     ganhaAumento, aplicarAumento, escalaTruque, escalarDados, sofrerDano, curar, dadosDeVidaRestantes, descansoLongo,
-    mediaDadoVida, ganhoDeNivel, novoPersonagem, limparPersonagem, limparAtaque, limparMagia, exemploPandora, lerImportacao,
+    mediaDadoVida, ganhoDeNivel, novoPersonagem, limparPersonagem, limparAtaque, limparMagia, exemploPandora, pocoesPandora, itensPandora, DESCRICOES_POCOES, lerImportacao,
   };
 }

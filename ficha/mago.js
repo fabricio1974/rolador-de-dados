@@ -24,8 +24,8 @@ function infoMagias() {
   const c = contagemMagias();
   return {
     truquesMax: c.truques, preparadasMax: c.preparadas,
-    truques: p.magias.filter(m => m.nivel === 0 && !deTalento(m)).length,
-    preparadas: p.magias.filter(m => m.nivel > 0 && m.preparada && !m.especial && !deTalento(m)).length,
+    truques: p.magias.filter(m => m.nivel === 0 && !foraDoLimite(m)).length,
+    preparadas: p.magias.filter(m => m.nivel > 0 && m.preparada && !m.especial && !foraDoLimite(m)).length,
     grimorio: p.magias.filter(noGrimorio).length,
   };
 }
@@ -425,6 +425,8 @@ function caixaDoMago() {
 // ---------- Talentos que dão magias (Iniciado em Magia, Tocado pelas Fadas/Sombras...) ----------
 // As magias vêm marcadas "Talento: ..." nas anotações: ficam preparadas e não contam no limite da classe.
 const deTalento = (m) => /^(Talento|Espécie):/.test(m.notas || '');
+// Não conta no limite de truques/preparadas: de talento ou espécie, ou marcada como extra.
+const foraDoLimite = (m) => deTalento(m) || m.extra === true;
 async function escolherMagiasDoTalento(t) {
   if (!t) return;
   const nota = `Talento: ${t.nome}`;

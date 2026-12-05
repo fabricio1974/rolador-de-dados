@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '10';
+const VERSAO_FICHA = '11';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -70,9 +70,13 @@ function avisar(texto, acao = null, aoAgir = null) {
     barra.append(b);
   }
   barra.classList.add('visivel');
+  // Tocar no texto do aviso fecha (o botão, como Desfazer, continua funcionando).
+  barra.onclick = (ev) => { if (!ev.target.closest('button')) esconderAviso(); };
   clearTimeout(avisoTimer);
   avisoTimer = setTimeout(esconderAviso, acao ? 5000 : 3000);
 }
+// Começou a digitar numa janela (folha ou diálogo): o aviso sai da frente.
+document.addEventListener('focusin', (ev) => { if (ev.target.closest && ev.target.closest('#folha, .dialogo')) esconderAviso(); });
 function esconderAviso() { const b = $('snackbar'); if (b) b.classList.remove('visivel'); }
 
 // ---------- 2. Estado (o que fica salvo) ----------
@@ -91,13 +95,19 @@ else if (!ler('ficha.pandora3', false) && !personagens.some(x => /^pandora$/i.te
   personagens.push(pandoraNova);
 }
 gravar('ficha.pandora3', true);
-// Uma vez só: a Pandora nível 3 já instalada ganha as poções organizadas (se ainda não tem nenhuma na aba Poções).
-if (!ler('ficha.pocoesPandora', false)) {
+// Uma vez só: a Pandora nível 3 já instalada ganha as poções e os itens organizados por aba,
+// as descrições das poções e as magias do Iniciado em Magia marcadas (sem apagar nada dela).
+if (!ler('ficha.pandoraItens2', false)) {
+  const curtas = ['', 'Cura 2d4+2', 'Cura 4d4+4', '3d4 de veneno', '1 hora'];
   for (const x of personagens) {
-    if (/^pandora$/i.test(x.nome) && x.nivel >= 3 && !x.equipamentos.some(i => i.categoria === 'pocoes')) x.equipamentos.push(...pocoesPandora());
+    if (!/^pandora$/i.test(x.nome) || x.nivel < 3) continue;
+    if (!x.equipamentos.some(i => i.categoria === 'pocoes')) x.equipamentos.push(...pocoesPandora());
+    for (const i of x.equipamentos) if (i.categoria === 'pocoes' && DESCRICOES_POCOES[i.nome] && curtas.includes(i.notas)) i.notas = DESCRICOES_POCOES[i.nome];
+    if (!x.equipamentos.some(i => i.categoria !== 'pocoes')) x.equipamentos.unshift(...itensPandora());
+    for (const m of x.magias) if (/^(Orientação|Badalar Fúnebre|Escudo da Fé)/.test(m.nome) && !m.notas) m.notas = 'Talento: Iniciado em Magia (Clérigo)';
+    migrouPocoes = true;
   }
-  gravar('ficha.pocoesPandora', true);
-  migrouPocoes = true;
+  gravar('ficha.pandoraItens2', true);
 }
 let lixeira = carregarLista(CHAVE_LIXEIRA) || [];
 let p = pandoraNova || personagens.find(x => x.id === ler(CHAVE_ATUAL, '')) || personagens[0];
@@ -1200,14 +1210,16 @@ function editarMagia(i, nivelNovo = 0) {
   const nivel = selecao(ORDINAIS.map((o, n) => [String(n), n ? o : 'Truque']), String(m.nivel));
   const prep = marcar('Preparada', m.preparada);
   const atq = marcar(`Usa o Ataque Mágico (${comSinal(ataqueMagia(p))})`, m.ataque);
+  const extra = marcar('Magia extra (talento, espécie, item): não conta no limite', m.extra || deTalento(m));
   const rolagem = entrada(m.rolagem, 'text', { maxLength: 120, autocapitalize: 'off', spellcheck: false, placeholder: 'Ex.: 8d6 ou Dano: 3d8; Fogo: 1d6' });
   const notas = areaTexto(m.notas);
-  formSimples(i === null ? 'Nova magia' : 'Editar magia', [campo('Nome', nome), campo('Nível', nivel), prep, atq,
+  formSimples(i === null ? 'Nova magia' : 'Editar magia', [campo('Nome', nome), campo('Nível', nivel), prep, atq, extra,
     campo('Dados (dano, cura...)', rolagem), campo('Anotações', notas)], () => {
     if (!nome.value.trim()) return 'Escreva o nome da magia.';
     if (rolagem.value.trim()) { const erro = erroDaExpr(rolagem.value); if (erro) return erro; }
-    const limpa = limparMagia({ nome: nome.value.trim(), nivel: Number(nivel.value), preparada: prep.caixa.checked,
-      ataque: atq.caixa.checked, rolagem: rolagem.value.trim(), notas: notas.value });
+    // ...m: guarda o que o formulário não mostra (ref do SRD, salvaguarda, origem...).
+    const limpa = limparMagia({ ...m, nome: nome.value.trim(), nivel: Number(nivel.value), preparada: prep.caixa.checked,
+      ataque: atq.caixa.checked, rolagem: rolagem.value.trim(), notas: notas.value, extra: extra.caixa.checked && !deTalento({ notas: notas.value }) });
     if (i === null) p.magias.push(limpa); else p.magias[i] = limpa;
   }, i === null ? [] : [botaoFolha('Apagar', 'perigo', () => {
     const n = p.magias[i].nome;

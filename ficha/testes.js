@@ -175,7 +175,13 @@ teste('recursos de classe e espaços por tipo', () => {
 
 teste('equipamento por categoria', () => {
   assert.strictEqual(pandora.equipamentos.filter(i => i.categoria === 'pocoes').length, 10);   // poções da Pandora, por lugar
-  assert.deepStrictEqual([...new Set(pandora.equipamentos.map(i => i.local))], ['Cinto de poções', 'Mochila de Carga']);
+  assert.deepStrictEqual([...new Set(pandora.equipamentos.filter(i => i.categoria === 'pocoes').map(i => i.local))], ['Cinto de poções', 'Mochila de Carga']);
+  const noCinto = pandora.equipamentos.filter(i => i.categoria === 'pocoes' && /cinto/i.test(i.local)).reduce((s, i) => s + i.qtd, 0);
+  assert.ok(noCinto <= 10, 'cinto leva no máximo 10');
+  for (const c of ['armas', 'armaduras', 'magicos', 'consumiveis', 'ferramentas', 'diversos']) assert.ok(pandora.equipamentos.some(i => i.categoria === c), c);
+  assert.ok(pandora.equipamentos.find(i => i.nome === 'Poção de Cura').notas.includes('2d4 + 2'));
+  // Iniciado em Magia (Clérigo): as magias dele não contam no limite
+  assert.deepStrictEqual(pandora.magias.filter(m => /^Talento:/.test(m.notas)).map(m => m.nome.split(' (')[0]), ['Orientação', 'Badalar Fúnebre', 'Escudo da Fé']);
   const x = R.limparPersonagem({ ...pandora, equipamentos: [{ nome: 'Poção de Cura', qtd: 3, categoria: 'consumiveis' }, { nome: 'Anel', categoria: 'magicos', sintonizado: true },
     { nome: '', qtd: -2, categoria: 'xyz' }, null] });
   assert.strictEqual(x.equipamentos.length, 4);

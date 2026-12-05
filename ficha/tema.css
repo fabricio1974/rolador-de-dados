@@ -369,7 +369,8 @@ body:has(.dialogo-fundo) .snackbar { bottom: auto; top: calc(var(--seg-topo, 0px
 /* ---------- Ajustes de experiência (rodada 3) ---------- */
 /* Aviso visível com janela aberta: a janela desce um pouco e o aviso não cobre o título */
 body:has(#snackbar.visivel) .dialogo-fundo { padding-top: 84px; }
-body:has(#folha:not([hidden])) .snackbar { bottom: auto; top: calc(var(--seg-topo, 0px) + 12px); }
+/* Folha aberta: o aviso fica embaixo (não cobre o título nem o campo que está sendo usado) */
+body:has(#folha:not([hidden])) .snackbar { top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 .dialogo-botoes button:disabled { color: #555; }
 /* Campo de nome (item) usa a largura toda */
 .linha-sub .campo-sub.largo { flex: 1 1 100%; max-width: none; }
@@ -431,3 +432,4 @@ html[data-sozinha="1"] .abas { grid-template-columns: repeat(4, 1fr); }
   .abas button { min-height: 40px; }
 }
 .fichas .ficha-chip { flex: 1 1 auto; }
+.grupo-pocoes.cheio small { color: var(--verm); }

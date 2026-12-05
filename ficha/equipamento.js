@@ -4,6 +4,55 @@
 'use strict';
 
 const CHAVE_ABA_EQUIP = 'ficha.abaEquipamento';
+// Cinto de poções: no máximo 10 (somando todas as poções que estão num lugar com "cinto" no nome).
+const MAX_CINTO = 10;
+const ehCinto = (local) => /cinto/i.test(local || '');
+const noCinto = (ignorar = null) => p.equipamentos.filter(i => i !== ignorar && i.categoria === 'pocoes' && ehCinto(i.local)).reduce((s, i) => s + i.qtd, 0);
+const lugaresPocoes = () => [...new Set(['Cinto de poções', 'Mochila de Carga', ...p.equipamentos.filter(i => i.categoria === 'pocoes').map(i => i.local.trim()).filter(Boolean)])];
+
+// Move poções de um lugar para outro (junta com a mesma poção que já estiver lá).
+function moverPocao(it, destino, qtd) {
+  qtd = Math.min(qtd, it.qtd);
+  if (qtd <= 0) return;
+  if (ehCinto(destino) && !ehCinto(it.local) && noCinto() + qtd > MAX_CINTO) {
+    const cabe = MAX_CINTO - noCinto();
+    avisar(cabe > 0 ? `No cinto cabem só mais ${cabe} (máximo ${MAX_CINTO}).` : `O cinto está cheio (${MAX_CINTO} poções).`);
+    return;
+  }
+  comDesfazer(`${qtd} ${it.nome} → ${destino}`, () => {
+    const lista = p.equipamentos;
+    const origem = lista.find(x => x === it) || lista.find(x => x.categoria === 'pocoes' && x.nome === it.nome && x.local === it.local);
+    if (!origem) return;
+    const alvo = lista.find(x => x !== origem && x.categoria === 'pocoes' && x.nome === origem.nome && x.local === destino);
+    if (alvo) alvo.qtd += qtd;
+    else lista.splice(lista.indexOf(origem) + 1, 0, limparItem({ ...origem, qtd, local: destino, foto: origem.foto }));
+    origem.qtd -= qtd;
+    // A pilha mudou toda de lugar: não deixa uma linha ×0 para trás.
+    if (origem.qtd === 0) lista.splice(lista.indexOf(origem), 1);
+  });
+}
+
+// Folha de uma poção: descrição, beber, mover para outro lugar e editar.
+function folhaPocao(i) {
+  const it = p.equipamentos[i];
+  abrirFolha(it.nome, (corpo) => {
+    corpo.append(dica(`${it.local || 'Sem lugar'} · ×${it.qtd}` + (ehCinto(it.local) ? ` · cinto com ${noCinto()}/${MAX_CINTO}` : '')));
+    if (it.notas) corpo.append(el('p', 'notas-magia', it.notas));
+    const beber = /po[cç][aã]o/i.test(it.nome) ? 'Beber' : 'Usar';
+    if (it.qtd > 0) corpo.append(linhaBotoes(botaoFolha(`${beber} (gasta 1)`, 'principal', () => fecharFolha(() => beberPocao(i)))));
+    const outros = lugaresPocoes().filter(l => l !== it.local);
+    if (it.qtd > 0 && outros.length) {
+      corpo.append(el('h3', 'sub-titulo', 'Mover para'));
+      for (const l of outros) {
+        corpo.append(linhaBotoes(
+          botaoFolha(`1 → ${l}`, '', () => fecharFolha(() => moverPocao(it, l, 1))),
+          it.qtd > 1 ? botaoFolha(`Todas (${it.qtd})`, '', () => fecharFolha(() => moverPocao(it, l, it.qtd))) : null));
+      }
+    }
+    corpo.append(linhaBotoes(botaoFolha('Editar', '', () => fecharFolha(() => editarItem(i)))));
+  });
+}
+
 let abaEquip = CATEGORIAS_ITEM.some(c => c[0] === ler(CHAVE_ABA_EQUIP, '')) ? ler(CHAVE_ABA_EQUIP, '') : 'diversos';
 
 function cartaoEquipamento(campoTexto) {
@@ -45,7 +94,8 @@ function cartaoEquipamento(campoTexto) {
         const doGrupo = grupos.get(g);
         const total = doGrupo.reduce((s, [it]) => s + it.qtd, 0);
         const cab = el('div', 'grupo-pocoes');
-        cab.append(el('span', '', g), el('small', '', `${total} ${total === 1 ? 'unidade' : 'unidades'}`));
+        cab.append(el('span', '', g), el('small', '', ehCinto(g) ? `${total}/${MAX_CINTO} no cinto` : `${total} ${total === 1 ? 'unidade' : 'unidades'}`));
+        if (ehCinto(g) && total >= MAX_CINTO) cab.classList.add('cheio');
         lista.append(cab);
         for (const [it, i] of doGrupo) lista.append(linhaItem(it, i));
       }
@@ -79,12 +129,13 @@ function cartaoEquipamento(campoTexto) {
     if (marcas) nome.append(el('span', 'marcas', marcas));
     abrir.append(nome);
     if (it.notas) abrir.append(el('small', '', it.notas.split('\n')[0]));
-    abrir.addEventListener('click', () => editarItem(i));
+    abrir.addEventListener('click', () => (it.categoria === 'pocoes' ? folhaPocao(i) : editarItem(i)));
     const qtd = el('div', 'qtd-equip');
     const menos = el('button', '', '−'); menos.type = 'button'; menos.setAttribute('aria-label', `Tirar 1 ${it.nome}`);
     const mais = el('button', '', '+'); mais.type = 'button'; mais.setAttribute('aria-label', `Pôr 1 ${it.nome}`);
     const n = el('span', '', `×${it.qtd}`);
     const mudar = (d) => {
+      if (d > 0 && it.categoria === 'pocoes' && ehCinto(it.local) && noCinto() >= MAX_CINTO) { avisar(`O cinto está cheio (${MAX_CINTO} poções).`); return; }
       it.qtd = Math.max(0, Math.min(9999, it.qtd + d));
       n.textContent = `×${it.qtd}`;
       linha.classList.toggle('esgotado', it.qtd === 0);
@@ -128,7 +179,7 @@ async function editarItem(i) {
     local.input.maxLength = 40;
     const lugares = el('datalist');
     lugares.id = 'lugares-pocoes';
-    for (const l of [...new Set(['Cinto de poções', 'Mochila', ...p.equipamentos.map(x => x.local).filter(Boolean)])]) { const o = el('option'); o.value = l; lugares.append(o); }
+    for (const l of lugaresPocoes()) { const o = el('option'); o.value = l; lugares.append(o); }
     local.input.setAttribute('list', lugares.id);
     local.append(lugares);
     const qtd = entrada(it.qtd, 'number', { min: 0, max: 9999, inputMode: 'numeric' });
@@ -221,6 +272,9 @@ async function editarItem(i) {
       const n = nome.input.value.trim();
       if (!n) { avisar('Escreva o nome do item.'); return undefined; }
       const c = cat.select.value;
+      if (c === 'pocoes' && ehCinto(local.input.value) && noCinto(novo ? null : p.equipamentos[i]) + numeroDe(qtd, 1) > MAX_CINTO) {
+        avisar(`O cinto leva no máximo ${MAX_CINTO} poções (já tem ${noCinto(novo ? null : p.equipamentos[i])}).`); return undefined;
+      }
       if (c === 'magicos' && sint.caixa.checked && !it.sintonizado && sintonizados(p) >= MAX_SINTONIZADOS) {
         avisar(`Já tem ${MAX_SINTONIZADOS} itens sintonizados (o máximo).`); return undefined;
       }
