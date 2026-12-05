@@ -327,7 +327,6 @@ $('arquivo-fotos').addEventListener('change', async (ev) => {
   if (!arquivos.length) return;
   const album = prefGaleria.album && prefGaleria.album !== '-' ? prefGaleria.album : '';
   const ids = await guardarFotos(arquivos, album);
-  if (ids.length) avisar(ids.length === 1 ? 'Foto adicionada' : `${ids.length} fotos adicionadas`);
   desenharGaleria();
 });
 

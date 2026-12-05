@@ -115,7 +115,6 @@ function escolherMagia(nivel = null) {
     let marca = it.no.querySelector('.marca');
     if (!marca) { marca = el('span', 'marca'); it.no.append(marca); }
     marca.textContent = '✓';
-    avisar(`${m.nome} adicionada`);
   }
 }
 

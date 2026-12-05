@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '12';
+const VERSAO_FICHA = '13';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -864,6 +864,30 @@ function usarRecurso(i) {
 }
 
 
+// Componentes da magia para a prévia da lista: V, S, M (M* = tem custo em PO), C (concentração), R (ritual).
+// Vêm do SRD; sem SRD, do "(V, S, M)" escrito no nome. O nome mostrado perde esse "(V, S, M) - 10 PO".
+const RE_COMP_NOME = /\s*\(\s*([VSMCR](?:\s*,\s*[VSMCR])*)\s*\)(\s*-\s*\d[\d.]*\s*PO)?\s*$/i;
+function componentesDaMagia(m) {
+  const limpo = (t) => semAcento(t).replace(/\(.*?\)|['*]/g, '').replace(/\s+/g, ' ').trim();
+  const doNome = m.nome.match(RE_COMP_NOME);
+  const nome = doNome ? m.nome.replace(RE_COMP_NOME, '') || m.nome : m.nome;
+  const srd = (m.ref && magiaDoSRD(m.ref)) || D5.magias.find(x => limpo(x.nome) === limpo(nome));
+  let v, s, mat, ouro, c, r;
+  if (srd) {
+    const comp = srd.componentes || '';
+    v = /\bV\b/.test(comp); s = /\bS\b/.test(comp); mat = /\bM\b/.test(comp);
+    ouro = /\d[\d.]*\s*\+?\s*PO/i.test(comp);
+    c = srd.concentracao === true; r = srd.ritual === true;
+  } else if (doNome) {
+    const l = doNome[1].toUpperCase();
+    v = l.includes('V'); s = l.includes('S'); mat = l.includes('M'); c = l.includes('C'); r = l.includes('R');
+    ouro = !!doNome[2];
+  } else return { nome, siglas: [], titulo: '' };
+  const siglas = [v && 'V', s && 'S', mat && (ouro ? 'M*' : 'M'), c && 'C', r && 'R'].filter(Boolean);
+  const titulo = [v && 'Verbal', s && 'Somático', mat && (ouro ? 'Material com custo em PO' : 'Material'), c && 'Concentração', r && 'Ritual'].filter(Boolean).join(' · ');
+  return { nome, siglas, titulo };
+}
+
 function desenharMagias() {
   const pg = $('pg-magias');
   pg.replaceChildren();
@@ -914,7 +938,14 @@ function desenharMagias() {
     const corpo = el('div', 'lista-linhas');
     for (const [m, i] of doNivel) {
       const prep = m.preparada || m.especial || n === 0;
-      const filhos = [el('span', 'pdot' + (prep ? ' prof' : '')), el('span', 'nome encaixar', m.nome)];
+      const comp = componentesDaMagia(m);
+      const filhos = [el('span', 'pdot' + (prep ? ' prof' : '')), el('span', 'nome encaixar', comp.nome)];
+      if (comp.siglas.length) {
+        const tags = el('span', 'comp-magia');
+        tags.title = comp.titulo;
+        for (const s of comp.siglas) tags.append(el('span', 'comp-' + s[0].toLowerCase(), s));
+        filhos.push(tags);
+      }
       if (m.especial) filhos.push(el('span', 'estrela-magia' + (m.livreUsada ? ' usada' : ''), '★'));
       corpo.append(botao('linha-item' + (prep ? '' : ' apagada'), filhos, () => folhaMagia(i), () => editarMagia(i)));
     }
@@ -926,6 +957,7 @@ function desenharMagias() {
       [el('span', 'acord-nome', ORDINAIS[n]), el('span', 'acord-info', n === 0 ? String(doNivel.length) : `${doNivel.length} · ${prepN} prep.`)],
       corpo, n <= 1, () => editarNivelMagia(n)));
   }
+  if (p.magias.length) pg.append(el('p', 'legenda-comp', 'V verbal · S somático · M material (M* = custa PO) · C concentração · R ritual'));
 }
 
 function gastarEspaco(n) {
@@ -1050,12 +1082,6 @@ function formSimples(titulo, campos, aoSalvar, extras = [], { novo = false } = {
         return 'manter';
       }
       salvar(); setTimeout(() => desenhar());
-      const alvo = p;
-      avisar('Alterações salvas.', 'Desfazer', () => {
-        const k = personagens.indexOf(alvo);
-        if (k < 0 || p !== alvo) return;
-        personagens[k] = antes; p = antes; salvar(); desenhar(true);
-      });
     };
     corpo.querySelectorAll('input').forEach(i => i.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') salvarForm(); }));
   });
