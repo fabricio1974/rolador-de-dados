@@ -508,6 +508,8 @@ function limparPersonagem(x) {
     magias: Array.isArray(x.magias) ? x.magias.slice(0, 400).map(limparMagia) : [],
     // Mago: Recuperação Arcana usada (volta no descanso longo) e o Terceiro Olho do Adivinho.
     recuperacaoArcanaUsada: x.recuperacaoArcanaUsada === true,
+    // Ajuste no máximo de truques e magias preparadas (talento, item, regra da mesa): soma ao da classe.
+    ajusteMagias: { truques: inteiro(x.ajusteMagias && x.ajusteMagias.truques, 0, -20, 20), preparadas: inteiro(x.ajusteMagias && x.ajusteMagias.preparadas, 0, -30, 30) },
     // Magia em que está concentrado e efeitos ligados (Armadura Arcana, Escudo Arcano).
     concentracao: texto(x.concentracao, 80),
     efeitos: { armaduraArcana: !!(x.efeitos && x.efeitos.armaduraArcana === true), escudoArcano: !!(x.efeitos && x.efeitos.escudoArcano === true) },

@@ -455,3 +455,5 @@ html[data-sozinha="1"] .abas { grid-template-columns: repeat(4, 1fr); }
 .comp-magia .comp-r { color: #9fc3e8; border-color: #3d5a78; }
 .linha-item.apagada .comp-magia { opacity: .55; }
 .legenda-comp { margin: 4px 4px 12px; color: var(--mu); font-size: .78rem; text-align: center; }
+.conta-magias.tocavel { cursor: pointer; min-height: 32px; align-items: center; border-radius: 8px; }
+.conta-magias .editar-conta { color: var(--ouro); font-size: .85rem; }

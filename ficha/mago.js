@@ -23,7 +23,8 @@ function maiorNivelDeMagia(d, nivel) {
 function infoMagias() {
   const c = contagemMagias();
   return {
-    truquesMax: c.truques, preparadasMax: c.preparadas,
+    truquesBase: c.truques, preparadasBase: c.preparadas,
+    truquesMax: Math.max(0, c.truques + p.ajusteMagias.truques), preparadasMax: Math.max(0, c.preparadas + p.ajusteMagias.preparadas),
     truques: p.magias.filter(m => m.nivel === 0 && !foraDoLimite(m)).length,
     preparadas: p.magias.filter(m => m.nivel > 0 && m.preparada && !m.especial && !foraDoLimite(m)).length,
     grimorio: p.magias.filter(noGrimorio).length,

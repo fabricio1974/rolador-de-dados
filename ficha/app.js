@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '13';
+const VERSAO_FICHA = '14';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -902,12 +902,19 @@ function desenharMagias() {
   const faixaM = faixaEfeitos();
   if (faixaM) pg.append(faixaM);
   const info = infoMagias();
-  if (info.truquesMax || info.preparadasMax) {
+  if (info.truquesBase || info.preparadasBase || info.truquesMax || info.preparadasMax) {
     const conta = el('div', 'conta-magias');
     const parte = (rot, atual, max) => { const s = el('span', atual > max ? 'passou' : ''); s.append(rot + ' ', el('b', '', `${atual}/${max}`)); return s; };
     if (info.truquesMax) conta.append(parte('Truques', info.truques, info.truquesMax));
     if (info.preparadasMax) conta.append(parte('Preparadas', info.preparadas, info.preparadasMax));
     if (nivelNaClasse('mago')) conta.append(el('span', '', `Grimório ${info.grimorio}`));
+    // Tocar nos contadores muda o máximo (talento, item, regra da mesa).
+    conta.append(el('span', 'editar-conta', '✎'));
+    conta.classList.add('tocavel');
+    conta.setAttribute('role', 'button');
+    conta.setAttribute('aria-label', 'Mudar o máximo de truques e magias preparadas');
+    conta.tabIndex = 0;
+    conta.addEventListener('click', editarLimitesMagias);
     pg.append(conta);
   }
 

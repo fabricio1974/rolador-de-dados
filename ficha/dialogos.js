@@ -425,3 +425,23 @@ async function dialogoPersonagens() {
     trocarPara(copia);
   } else if (r.novo) novoPersonagemComCriador();
 }
+
+// ---------- Máximo de truques e de magias preparadas ----------
+// A classe dá um número; aqui dá para mudar (o que mudar fica guardado como ajuste e continua ao subir de nível).
+async function editarLimitesMagias() {
+  const info = infoMagias();
+  const ok = await dialogo('Máximo de magias', (corpo, ctx) => {
+    corpo.append(el('p', 'dialogo-dica', 'A classe dá o número de cima. Mude se um talento, item ou regra da mesa der mais (ou menos). Magias marcadas como "extra" já ficam fora da conta.'));
+    const tru = campoSub('Truques (máximo)', info.truquesMax);
+    const pre = campoSub('Preparadas (máximo)', info.preparadasMax);
+    corpo.append(linhaCampos(campoSub('Truques (classe)', info.truquesBase, { cinza: true }), campoSub('Preparadas (classe)', info.preparadasBase, { cinza: true })),
+      linhaCampos(tru, pre));
+    ctx.ler = () => {
+      const t = numeroDe(tru.input, -1), q = numeroDe(pre.input, -1);
+      if (t < 0 || q < 0 || t > 40 || q > 60) { avisar('Use um número de 0 a 40 (truques) e de 0 a 60 (preparadas).'); return undefined; }
+      p.ajusteMagias = { truques: t - info.truquesBase, preparadas: q - info.preparadasBase };
+      return true;
+    };
+  }, [{ texto: 'Concluído', valor: (ctx) => ctx.ler(), aoSair: true }]);
+  if (ok) aplicarEdicao();
+}
