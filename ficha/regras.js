@@ -554,17 +554,45 @@ function caracteristicasPandora() {
   lista.push({ nome: 'Iniciado em Magia (Clérigo)', origem: 'Talento', descricao: ini ? ini.descricao : 'Dois truques e uma magia de nível 1 de Clérigo.' });
   return lista.map(c => ({ nome: c.nome, origem: c.origem, descricao: c.descricao || '' }));
 }
-// Descrições das poções (SRD 5.2.1, em português; as que não são do SRD vêm da ficha da Pandora).
-const DESCRICOES_POCOES = {
-  'Poção de Cura': 'Comum. Ao beber, você recupera 2d4 + 2 Pontos de Vida. O líquido vermelho brilha quando agitado.',
-  'Poção de Cura Maior': 'Incomum. Ao beber, você recupera 4d4 + 4 Pontos de Vida. O líquido vermelho brilha quando agitado.',
-  'Poção de Escalada': 'Comum. Por 1 hora, você ganha Deslocamento de Escalada igual ao seu Deslocamento e tem Vantagem nos testes de Força (Atletismo) para escalar.',
-  'Poção do Crescimento': 'Incomum. Por 10 minutos, você recebe o efeito "aumentar" da magia Aumentar/Reduzir (sem precisar de Concentração).',
-  'Poção de Resistência (Ácido)': 'Incomum. Por 1 hora, você tem Resistência a dano Ácido.',
-  'Óleo Escorregadio': 'Incomum. Passar o óleo leva 10 minutos: uma criatura Média ou menor (com o que veste e carrega) recebe o efeito de Movimentação Livre por 8 horas. Ou derrame no chão (ação Usar Magia): cobre um quadrado de 3 m com o efeito de Graxa por 8 horas.',
-  'Poção de Visão no Escuro': 'Visão no Escuro por 1 hora.',
-  'Veneno Avançado': 'Veneno para arma: 3d4 de dano Venenoso.',
-};
+// Poções que a Pandora pode ter (lista do jogador). Preço por raridade: venda · material · fabricação.
+const PRECO_POCAO = { Comum: 'Venda 50 PO · material 25 PO · fabricação 5 h', Incomum: 'Venda 100 PO · material 50 PO · fabricação 10 h' };
+const CATALOGO_POCOES = [
+  { nome: 'Poção de Cura', raridade: 'Comum', tipo: 'Poção', efeito: 'Você recupera 2d4+2 pontos de vida.' },
+  { nome: 'Poção de Escalada', raridade: 'Comum', tipo: 'Poção', duracao: '1 hora', efeito: 'Você ganha deslocamento de escalada igual ao seu deslocamento e tem vantagem em testes de Força (Atletismo) para escalar.' },
+  { nome: 'Poção de Compreensão', raridade: 'Comum', tipo: 'Poção', duracao: '1 hora', efeito: 'Você recebe o efeito da magia Compreender Idiomas: entende o significado de qualquer idioma falado que ouvir e de qualquer texto escrito que tocar.' },
+  { nome: 'Veneno Básico', raridade: 'Comum', tipo: 'Veneno (aplicado em arma)', aplicacao: 'Ação bônus. Cobre uma arma ou até 3 munições e dura 1 minuto.', efeito: 'Ao acertar, o alvo faz salvaguarda de Constituição CD 10. Se falhar, sofre +1d4 de dano de veneno.' },
+  { nome: 'Poção de Cura Maior', raridade: 'Incomum', tipo: 'Poção', efeito: 'Você recupera 4d4+4 pontos de vida.' },
+  { nome: 'Poção de Resistência', raridade: 'Incomum', tipo: 'Poção', duracao: '1 hora', efeito: 'Você tem resistência a um tipo de dano, definido na fabricação: ácido, frio, fogo, energia, elétrico, necrótico, veneno, psíquico, radiante ou trovão.' },
+  { nome: 'Poção de Amizade Animal', raridade: 'Incomum', tipo: 'Poção', efeito: 'Ao beber, você conjura a versão de nível 3 da magia Amizade Animal (salvaguarda CD 13).' },
+  { nome: 'Poção de Sopro de Fogo', raridade: 'Incomum', tipo: 'Poção', duracao: '1 hora ou 3 usos', efeito: 'Como ação bônus, você exala fogo num alvo a até 9 m. O alvo faz salvaguarda de Destreza CD 13: sofre 4d6 de dano de fogo se falhar, metade se passar. O efeito acaba depois de 3 sopros ou quando passar 1 hora.' },
+  { nome: 'Poção de Crescimento', raridade: 'Incomum', tipo: 'Poção', duracao: '10 minutos (sem concentração)', efeito: 'Você recebe o efeito "aumentar" de Aumentar/Reduzir: seu tamanho dobra, você tem vantagem em testes e salvaguardas de Força e seus ataques com arma causam +1d4 de dano.' },
+  { nome: 'Poção de Força do Gigante da Colina', raridade: 'Incomum', tipo: 'Poção', duracao: '1 hora', efeito: 'Seu valor de Força passa a ser 21. Não tem efeito se sua Força já for 21 ou mais.' },
+  { nome: 'Poção de Pugilismo', raridade: 'Incomum', tipo: 'Poção', duracao: '10 minutos', efeito: 'Cada ataque desarmado que acertar causa +1d6 de dano de energia.' },
+  { nome: 'Poção de Respirar na Água', raridade: 'Incomum', tipo: 'Poção', duracao: '24 horas', efeito: "Você consegue respirar debaixo d'água." },
+  { nome: 'Poção de Visão no Escuro', raridade: 'Incomum', tipo: 'Poção', duracao: '8 horas', efeito: 'Você ganha visão no escuro de 18 m.', obs: 'Da mesa, efeito a confirmar com o Fábio.' },
+  { nome: 'Óleo Escorregadio', raridade: 'Incomum', tipo: 'Óleo', efeito: 'Uso 1 (untar): leva 10 minutos para aplicar e cobre uma criatura Média ou menor com o equipamento. A criatura recebe o efeito de Liberdade de Movimento por 8 horas: imune a agarrão e a ficar Impedida, e ignora terreno difícil.\nUso 2 (derramar): ação Mágica. Cria uma área de Graxa de 3 × 3 m no chão, que dura 8 horas.' },
+  { nome: 'Veneno Avançado', raridade: 'Incomum', tipo: 'Veneno (aplicado em arma)', aplicacao: 'Ação bônus. Cobre uma arma ou até 3 munições e dura 1 minuto.', efeito: 'Ao acertar, o alvo faz salvaguarda de Constituição CD 10. Se falhar, sofre +3d4 de dano de veneno.', obs: 'Regra da mesa.' },
+  { nome: 'Folhas dos Sonhos', raridade: 'Incomum', tipo: 'Droga', efeito: 'Ao consumir, você pode entrar num transe e fica Inconsciente por 1 hora. Sofrer dano encerra o transe. Se completar a hora inteira, uma vez antes do seu próximo descanso longo você pode usar sua reação para rolar de novo um teste de d20 e ficar com o novo resultado.\nVício: usar essa reação vicia. Enquanto viciado, você tem desvantagem em salvaguardas; uma nova dose suspende esse efeito até o fim do próximo descanso longo. O vício só acaba com Restauração Maior ou depois de 30 dias sem consumir.', obs: 'Grim Hollow, Campaign Guide 2024, p. 262.' },
+  { nome: 'Gristaline', raridade: 'Incomum', tipo: 'Poção', duracao: '1 hora', efeito: 'Seu valor de Força passa a ser 19 (se já não for maior). Durante o efeito, você tem desvantagem em testes e salvaguardas de Inteligência.\nPasta nojenta feita de ossos moídos de mouruge, carne podre e lama.', obs: 'Grim Hollow, Monster Grimoire 2024, p. 414.' },
+];
+// Acha a poção do catálogo pelo nome ("Poção de Resistência (Ácido)" acha "Poção de Resistência").
+const semAcentoPocao = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+function pocaoDoCatalogo(nome) {
+  const n = semAcentoPocao(nome).replace(/^pocao do /, 'pocao de ');
+  return CATALOGO_POCOES.find(c => n === semAcentoPocao(c.nome) || n.startsWith(semAcentoPocao(c.nome) + ' (')) || null;
+}
+// Texto da poção: 1ª linha curta (raridade · tipo · duração), depois o efeito e o preço.
+function textoPocao(c) {
+  return [
+    [c.raridade, c.tipo, c.duracao].filter(Boolean).join(' · '),
+    c.aplicacao ? `Aplicação: ${c.aplicacao}` : '',
+    c.efeito,
+    c.obs || '',
+    PRECO_POCAO[c.raridade] || '',
+  ].filter(Boolean).join('\n');
+}
+const DESCRICOES_POCOES = Object.fromEntries(CATALOGO_POCOES.map(c => [c.nome, textoPocao(c)]));
+DESCRICOES_POCOES['Poção de Resistência (Ácido)'] = textoPocao(CATALOGO_POCOES.find(c => c.nome === 'Poção de Resistência')).replace('definido na fabricação: ácido, frio, fogo, energia, elétrico, necrótico, veneno, psíquico, radiante ou trovão', 'ácido (definido na fabricação)');
 // Poções da Pandora (da ficha antiga), já separadas por onde estão.
 function pocoesPandora() {
   const cinto = 'Cinto de poções', bolsa = 'Mochila de Carga';
@@ -576,7 +604,7 @@ function pocoesPandora() {
     { nome: 'Poção de Visão no Escuro', qtd: 0, local: cinto },
     { nome: 'Poção de Resistência (Ácido)', qtd: 0, local: cinto },
     { nome: 'Poção de Cura', qtd: 8, local: bolsa },
-    { nome: 'Poção do Crescimento', qtd: 1, local: bolsa },
+    { nome: 'Poção de Crescimento', qtd: 1, local: bolsa },
     { nome: 'Poção de Escalada', qtd: 2, local: bolsa },
     { nome: 'Gristaline', qtd: 1, local: bolsa },
   ].map(x => limparItem({ ...x, categoria: 'pocoes', notas: DESCRICOES_POCOES[x.nome] || '' }));
@@ -684,6 +712,6 @@ if (typeof module !== 'undefined') {
     restanteRecurso, textoRecurso, descansarRecursos, limparRecurso, CATEGORIAS_ITEM, MAX_SINTONIZADOS, limparItem, sintonizados,
     nivelTotal, textoDadosDeVida, classeENivelDe, acharClasse, ESPACOS_COMPLETO, escalarEspaco, espacosDasClasses, aplicarEspacos,
     ganhaAumento, aplicarAumento, escalaTruque, escalarDados, sofrerDano, curar, dadosDeVidaRestantes, descansoLongo,
-    mediaDadoVida, ganhoDeNivel, novoPersonagem, limparPersonagem, limparAtaque, limparMagia, exemploPandora, pocoesPandora, itensPandora, DESCRICOES_POCOES, lerImportacao,
+    mediaDadoVida, ganhoDeNivel, novoPersonagem, limparPersonagem, limparAtaque, limparMagia, exemploPandora, pocoesPandora, itensPandora, DESCRICOES_POCOES, CATALOGO_POCOES, pocaoDoCatalogo, textoPocao, lerImportacao,
   };
 }

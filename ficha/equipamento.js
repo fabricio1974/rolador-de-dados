@@ -53,6 +53,45 @@ function folhaPocao(i) {
   });
 }
 
+// Poções do catálogo (e as que acabaram) que o personagem não tem agora.
+let faltamAberto = false;
+function pocoesQueFaltam() {
+  const pocoes = p.equipamentos.filter(i => i.categoria === 'pocoes');
+  const chave = (nome) => (pocaoDoCatalogo(nome) || { nome }).nome;
+  const tem = new Set(pocoes.filter(i => i.qtd > 0).map(i => chave(i.nome)));
+  const vistas = new Set(), lista = [];
+  for (const c of CATALOGO_POCOES) {
+    if (tem.has(c.nome)) continue;
+    const zerada = pocoes.find(i => chave(i.nome) === c.nome);
+    lista.push({ nome: zerada ? zerada.nome : c.nome, notas: (zerada && zerada.notas) || textoPocao(c) });
+    vistas.add(c.nome);
+  }
+  for (const i of pocoes) {
+    const k = chave(i.nome);
+    if (tem.has(k) || vistas.has(k)) continue;
+    vistas.add(k);
+    lista.push({ nome: i.nome, notas: i.notas });
+  }
+  return lista;
+}
+// Põe 1 poção num lugar (junta com a mesma poção que já estiver lá).
+function adicionarPocao(f, destino) {
+  if (ehCinto(destino) && noCinto() >= MAX_CINTO) { avisar(`O cinto está cheio (${MAX_CINTO} poções).`); return; }
+  comDesfazer(`+1 ${f.nome} → ${destino}`, () => {
+    const alvo = p.equipamentos.find(x => x.categoria === 'pocoes' && x.nome === f.nome && x.local === destino);
+    if (alvo) { alvo.qtd += 1; if (!alvo.notas) alvo.notas = f.notas; }
+    else p.equipamentos.push(limparItem({ nome: f.nome, qtd: 1, categoria: 'pocoes', local: destino, notas: f.notas }));
+  });
+}
+function folhaPocaoQueFalta(f) {
+  abrirFolha(f.nome, (corpo) => {
+    corpo.append(dica('Você não tem esta poção agora.'));
+    if (f.notas) corpo.append(el('p', 'notas-magia', f.notas));
+    corpo.append(el('h3', 'sub-titulo', 'Ganhei uma: guardar em'));
+    for (const l of lugaresPocoes()) corpo.append(linhaBotoes(botaoFolha(`+1 → ${l}`, '', () => fecharFolha(() => adicionarPocao(f, l)))));
+  });
+}
+
 let abaEquip = CATEGORIAS_ITEM.some(c => c[0] === ler(CHAVE_ABA_EQUIP, '')) ? ler(CHAVE_ABA_EQUIP, '') : 'diversos';
 
 function cartaoEquipamento(campoTexto) {
@@ -79,12 +118,13 @@ function cartaoEquipamento(campoTexto) {
   const desenharLista = () => {
     const itens = p.equipamentos.map((it, i) => [it, i]).filter(([it]) => it.categoria === abaEquip);
     lista.replaceChildren();
-    if (!itens.length) lista.append(el('p', 'equip-vazio', abaEquip === 'pocoes'
+    if (!itens.some(([it]) => abaEquip !== 'pocoes' || it.qtd > 0)) lista.append(el('p', 'equip-vazio', abaEquip === 'pocoes'
       ? 'Nenhuma poção. Toque em + Item e diga onde ela está (Cinto, Mochila...) para agrupar.' : 'Nenhum item nesta aba.'));
     if (abaEquip === 'pocoes') {
       // Poções agrupadas por onde estão (Cinto de poções, Mochila...), com o total de cada grupo.
       const grupos = new Map();
       for (const par of itens) {
+        if (par[0].qtd <= 0) continue;     // as que acabaram vão para "Poções que não tenho"
         const g = par[0].local.trim() || 'Sem lugar';
         if (!grupos.has(g)) grupos.set(g, []);
         grupos.get(g).push(par);
@@ -98,6 +138,23 @@ function cartaoEquipamento(campoTexto) {
         if (ehCinto(g) && total >= MAX_CINTO) cab.classList.add('cheio');
         lista.append(cab);
         for (const [it, i] of doGrupo) lista.append(linhaItem(it, i));
+      }
+      const faltam = pocoesQueFaltam();
+      if (faltam.length) {
+        const caixa = el('details', 'pocoes-faltam');
+        caixa.open = faltamAberto;
+        caixa.addEventListener('toggle', () => { faltamAberto = caixa.open; });
+        caixa.append(el('summary', '', `Poções que não tenho (${faltam.length})`));
+        for (const f of faltam) {
+          const b = el('button', 'abrir-item');
+          b.type = 'button';
+          b.append(el('b', '', f.nome), el('small', '', f.notas.split('\n')[0]));
+          b.addEventListener('click', () => folhaPocaoQueFalta(f));
+          const linha = el('div', 'item-equip esgotado');
+          linha.append(b);
+          caixa.append(linha);
+        }
+        lista.append(caixa);
       }
     } else for (const [it, i] of itens) lista.append(linhaItem(it, i));
     rodape.replaceChildren();

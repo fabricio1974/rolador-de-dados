@@ -433,3 +433,13 @@ html[data-sozinha="1"] .abas { grid-template-columns: repeat(4, 1fr); }
 }
 .fichas .ficha-chip { flex: 1 1 auto; }
 .grupo-pocoes.cheio small { color: var(--verm); }
+
+/* Poções que não tenho: lista recolhível no fim da aba Poções */
+.pocoes-faltam { margin-top: 14px; border-top: 1px solid var(--linha2); }
+.pocoes-faltam summary {
+  min-height: 44px; display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none;
+  color: var(--mu); font-weight: 700; font-size: .9rem;
+}
+.pocoes-faltam summary::-webkit-details-marker { display: none; }
+.pocoes-faltam summary::before { content: '▸'; color: var(--ouro); transition: transform .15s; }
+.pocoes-faltam[open] summary::before { transform: rotate(90deg); }

@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '11';
+const VERSAO_FICHA = '12';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -73,8 +73,13 @@ function avisar(texto, acao = null, aoAgir = null) {
   // Tocar no texto do aviso fecha (o botão, como Desfazer, continua funcionando).
   barra.onclick = (ev) => { if (!ev.target.closest('button')) esconderAviso(); };
   clearTimeout(avisoTimer);
-  avisoTimer = setTimeout(esconderAviso, acao ? 5000 : 3000);
+  avisoTimer = setTimeout(esconderAviso, 3000);   // no máximo 3 segundos
 }
+// Tocar em qualquer outra parte da tela fecha o aviso.
+document.addEventListener('pointerdown', (ev) => {
+  const b = $('snackbar');
+  if (b && b.classList.contains('visivel') && !b.contains(ev.target)) esconderAviso();
+}, true);
 // Começou a digitar numa janela (folha ou diálogo): o aviso sai da frente.
 document.addEventListener('focusin', (ev) => { if (ev.target.closest && ev.target.closest('#folha, .dialogo')) esconderAviso(); });
 function esconderAviso() { const b = $('snackbar'); if (b) b.classList.remove('visivel'); }
@@ -108,6 +113,26 @@ if (!ler('ficha.pandoraItens2', false)) {
     migrouPocoes = true;
   }
   gravar('ficha.pandoraItens2', true);
+}
+// Uma vez só: as poções ganham as descrições novas (lista do jogador), sem mexer em anotações próprias.
+if (!ler('ficha.pocoes3', false)) {
+  const antigas = new Set(['', 'Cura 2d4+2', 'Cura 4d4+4', '3d4 de veneno', '1 hora',
+    'Comum. Ao beber, você recupera 2d4 + 2 Pontos de Vida. O líquido vermelho brilha quando agitado.',
+    'Incomum. Ao beber, você recupera 4d4 + 4 Pontos de Vida. O líquido vermelho brilha quando agitado.',
+    'Comum. Por 1 hora, você ganha Deslocamento de Escalada igual ao seu Deslocamento e tem Vantagem nos testes de Força (Atletismo) para escalar.',
+    'Incomum. Por 10 minutos, você recebe o efeito "aumentar" da magia Aumentar/Reduzir (sem precisar de Concentração).',
+    'Incomum. Por 1 hora, você tem Resistência a dano Ácido.',
+    'Incomum. Passar o óleo leva 10 minutos: uma criatura Média ou menor (com o que veste e carrega) recebe o efeito de Movimentação Livre por 8 horas. Ou derrame no chão (ação Usar Magia): cobre um quadrado de 3 m com o efeito de Graxa por 8 horas.',
+    'Visão no Escuro por 1 hora.',
+    'Veneno para arma: 3d4 de dano Venenoso.',
+  ]);
+  for (const x of personagens) for (const i of x.equipamentos) {
+    if (i.categoria !== 'pocoes') continue;
+    if (i.nome === 'Poção do Crescimento') { i.nome = 'Poção de Crescimento'; migrouPocoes = true; }
+    const c = pocaoDoCatalogo(i.nome);
+    if (c && antigas.has(i.notas)) { i.notas = DESCRICOES_POCOES[i.nome] || textoPocao(c); migrouPocoes = true; }
+  }
+  gravar('ficha.pocoes3', true);
 }
 let lixeira = carregarLista(CHAVE_LIXEIRA) || [];
 let p = pandoraNova || personagens.find(x => x.id === ler(CHAVE_ATUAL, '')) || personagens[0];

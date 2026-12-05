@@ -3,7 +3,7 @@
 // localStorage. Organizado em seções numeradas, de cima para baixo.
 
 // Versão do app: aumente a cada mudança (e o ?v= no index.html) para saber qual está aberta.
-const VERSAO = '28';
+const VERSAO = '29';
 
 // ---------- 1. Utilidades ----------
 const $ = (id) => document.getElementById(id);
@@ -129,8 +129,13 @@ function avisar(texto, acao = null, aoAgir = null, ms = 3500) {
   barra.classList.add('visivel');
   document.body.classList.add('com-aviso');   // o botão + sobe para não ficar embaixo da mensagem
   clearTimeout(snackTimer);
-  snackTimer = setTimeout(esconderAviso, ms);
+  snackTimer = setTimeout(esconderAviso, Math.min(ms, 3000));   // no máximo 3 segundos
 }
+// Tocar em qualquer outra parte da tela fecha o aviso.
+document.addEventListener('pointerdown', (ev) => {
+  const b = $('snackbar');
+  if (b && b.classList.contains('visivel') && !b.contains(ev.target)) esconderAviso();
+}, true);
 function esconderAviso() {
   const b = $('snackbar');
   if (b) b.classList.remove('visivel');

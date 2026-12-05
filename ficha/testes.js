@@ -179,7 +179,13 @@ teste('equipamento por categoria', () => {
   const noCinto = pandora.equipamentos.filter(i => i.categoria === 'pocoes' && /cinto/i.test(i.local)).reduce((s, i) => s + i.qtd, 0);
   assert.ok(noCinto <= 10, 'cinto leva no máximo 10');
   for (const c of ['armas', 'armaduras', 'magicos', 'consumiveis', 'ferramentas', 'diversos']) assert.ok(pandora.equipamentos.some(i => i.categoria === c), c);
-  assert.ok(pandora.equipamentos.find(i => i.nome === 'Poção de Cura').notas.includes('2d4 + 2'));
+  assert.ok(pandora.equipamentos.find(i => i.nome === 'Poção de Cura').notas.includes('2d4+2'));
+  // Catálogo de poções: 17 da lista do jogador, todas com descrição; nomes com detalhe acham a base
+  assert.strictEqual(R.CATALOGO_POCOES.length, 17);
+  assert.strictEqual(R.pocaoDoCatalogo('Poção de Resistência (Ácido)').nome, 'Poção de Resistência');
+  assert.strictEqual(R.pocaoDoCatalogo('Poção do Crescimento').nome, 'Poção de Crescimento');
+  assert.ok(pandora.equipamentos.filter(i => i.categoria === 'pocoes').every(i => i.notas), 'toda poção da Pandora tem descrição');
+  assert.ok(R.textoPocao(R.pocaoDoCatalogo('Gristaline')).startsWith('Incomum · Poção · 1 hora'));
   // Iniciado em Magia (Clérigo): as magias dele não contam no limite
   assert.deepStrictEqual(pandora.magias.filter(m => /^Talento:/.test(m.notas)).map(m => m.nome.split(' (')[0]), ['Orientação', 'Badalar Fúnebre', 'Escudo da Fé']);
   const x = R.limparPersonagem({ ...pandora, equipamentos: [{ nome: 'Poção de Cura', qtd: 3, categoria: 'consumiveis' }, { nome: 'Anel', categoria: 'magicos', sintonizado: true },
