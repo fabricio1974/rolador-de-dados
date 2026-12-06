@@ -363,14 +363,9 @@ body:has(.pagina input:focus, .pagina textarea:focus) .abas { display: none; }
   .barra { padding-top: 4px; padding-bottom: 4px; }
   .menu button { padding-top: 8px; padding-bottom: 8px; }
 }
-/* Com uma janela aberta, o aviso sobe para o topo (não cobre os botões dela) */
-body:has(.dialogo-fundo) .snackbar { bottom: auto; top: calc(var(--seg-topo, 0px) + 12px); }
 
 /* ---------- Ajustes de experiência (rodada 3) ---------- */
 /* Aviso visível com janela aberta: a janela desce um pouco e o aviso não cobre o título */
-body:has(#snackbar.visivel) .dialogo-fundo { padding-top: 84px; }
-/* Folha aberta: o aviso fica embaixo (não cobre o título nem o campo que está sendo usado) */
-body:has(#folha:not([hidden])) .snackbar { top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
 .dialogo-botoes button:disabled { color: #555; }
 /* Campo de nome (item) usa a largura toda */
 .linha-sub .campo-sub.largo { flex: 1 1 100%; max-width: none; }
@@ -385,7 +380,6 @@ body:has(#folha:not([hidden])) .snackbar { top: auto; bottom: calc(12px + env(sa
 .moeda input { min-height: 36px; }
 @media (orientation: landscape) and (max-height: 500px) {
   .galeria { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
-  body:has(#snackbar.visivel) .dialogo-fundo { padding-top: 10px; }
 }
 
 /* APK só da Ficha: sem o botão d20, as abas de baixo ficam em 4 colunas */
@@ -457,3 +451,20 @@ html[data-sozinha="1"] .abas { grid-template-columns: repeat(4, 1fr); }
 .legenda-comp { margin: 4px 4px 12px; color: var(--mu); font-size: .78rem; text-align: center; }
 .conta-magias.tocavel { cursor: pointer; min-height: 32px; align-items: center; border-radius: 8px; }
 .conta-magias .editar-conta { color: var(--ouro); font-size: .85rem; }
+
+/* ---------- Avisos (Desfazer etc.) dentro da barra de cima ----------
+   O aviso ocupa só o lugar da barra do nome: nunca cobre a ficha, as janelas nem as folhas. */
+.snackbar, body .snackbar {
+  top: 0 !important; bottom: auto !important; left: 50%; transform: translate(-50%, -105%);
+  width: var(--largura); height: calc(54px + var(--seg-topo)); padding: var(--seg-topo) 6px 0 18px;
+  border: 0; border-bottom: 1px solid var(--ouro); border-radius: 0; box-shadow: none;
+  background: var(--sup2); color: var(--tx); font-size: .95rem; z-index: 60;
+}
+.snackbar.visivel { transform: translate(-50%, 0); }
+.snackbar span { overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
+.snackbar button { flex: none; min-height: 44px; padding: 0 14px; }
+/* Janela aberta com aviso: ela começa abaixo da barra (o aviso não cobre o título dela) */
+body:has(#snackbar.visivel) .dialogo-fundo { padding-top: calc(62px + var(--seg-topo)); }
+@media (orientation: landscape) and (max-height: 500px) {
+  .snackbar, body .snackbar { height: calc(46px + var(--seg-topo)); }
+}

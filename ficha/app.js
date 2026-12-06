@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '14';
+const VERSAO_FICHA = '15';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
