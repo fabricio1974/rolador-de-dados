@@ -132,11 +132,12 @@ function cartaoEquipamento(campoTexto) {
       const ordem = [...grupos.keys()].sort((a, b) => (a === 'Sem lugar') - (b === 'Sem lugar') || a.localeCompare(b, 'pt'));
       for (const g of ordem) {
         const doGrupo = grupos.get(g);
-        const total = doGrupo.reduce((s, [it]) => s + it.qtd, 0);
         const cab = el('div', 'grupo-pocoes');
-        cab.append(el('span', '', g), el('small', '', ehCinto(g) ? `${total}/${MAX_CINTO} no cinto` : `${total} ${total === 1 ? 'unidade' : 'unidades'}`));
-        if (ehCinto(g) && total >= MAX_CINTO) cab.classList.add('cheio');
+        const conta = el('small');
+        cab.append(el('span', '', g), conta);
+        cab.dataset.grupo = g;
         lista.append(cab);
+        totalDoGrupo(cab, doGrupo.map(([it]) => it));
         for (const [it, i] of doGrupo) lista.append(linhaItem(it, i));
       }
       const faltam = pocoesQueFaltam();
@@ -165,6 +166,14 @@ function cartaoEquipamento(campoTexto) {
     add.addEventListener('click', () => editarItem(null));
     rodape.append(info, add);
   };
+  // Total de um grupo de poções (cinto/mochila): recalculado a cada − / +.
+  function totalDoGrupo(cab, itens) {
+    cab.itens = itens;
+    const total = itens.reduce((s, it) => s + it.qtd, 0), g = cab.dataset.grupo;
+    cab.querySelector('small').textContent = ehCinto(g) ? `${total}/${MAX_CINTO} no cinto` : `${total} ${total === 1 ? 'unidade' : 'unidades'}`;
+    cab.classList.toggle('cheio', ehCinto(g) && total >= MAX_CINTO);
+  }
+  const atualizarTotais = () => lista.querySelectorAll('.grupo-pocoes').forEach(cab => totalDoGrupo(cab, cab.itens));
   // Linha: nome (toque abre) e − quantidade + (gastar uma poção, uma flecha...).
   function linhaItem(it, i) {
     const linha = el('div', 'item-equip' + (it.qtd === 0 ? ' esgotado' : ''));
@@ -196,6 +205,7 @@ function cartaoEquipamento(campoTexto) {
       it.qtd = Math.max(0, Math.min(9999, it.qtd + d));
       n.textContent = `×${it.qtd}`;
       linha.classList.toggle('esgotado', it.qtd === 0);
+      if (it.categoria === 'pocoes') { atualizarTotais(); mostrarUsar(); }
       salvarDepois();
       vibrar();
     };
@@ -205,11 +215,17 @@ function cartaoEquipamento(campoTexto) {
     linha.append(abrir, qtd);
     // Poção com estoque: "Beber"/"Usar" (gasta uma, pergunta a cura e oferece Desfazer).
     // (sem estoque o botão fica invisível, mas ocupa o lugar: as quantidades ficam alinhadas)
+    let mostrarUsar = () => {};
     if (it.categoria === 'pocoes' && typeof beberPocao === 'function') {
       const usar = el('button', 'usar-pocao', /po[cç][aã]o/i.test(it.nome) ? 'Beber' : 'Usar');
       usar.type = 'button';
-      if (it.qtd > 0) usar.addEventListener('click', () => beberPocao(i));
-      else { usar.style.visibility = 'hidden'; usar.tabIndex = -1; usar.setAttribute('aria-hidden', 'true'); }
+      usar.addEventListener('click', () => { if (it.qtd > 0) beberPocao(i); });
+      mostrarUsar = () => {
+        const tem = it.qtd > 0;
+        usar.style.visibility = tem ? '' : 'hidden'; usar.tabIndex = tem ? 0 : -1;
+        if (tem) usar.removeAttribute('aria-hidden'); else usar.setAttribute('aria-hidden', 'true');
+      };
+      mostrarUsar();
       linha.append(usar);
     }
     return linha;
