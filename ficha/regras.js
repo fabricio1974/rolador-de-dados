@@ -345,7 +345,16 @@ function limparItem(i) {
     foto: texto(i.foto, 40),             // id de uma foto da Galeria (imagem do item)
     sintonizado: i.sintonizado === true,
     equipado: i.equipado === true,
+    // Item com cargas e magias (Bracelete Astral...): só aparece quando o item tem.
+    ...(i.cargas && typeof i.cargas === 'object' ? { cargas: limparCargas(i.cargas) } : {}),
+    ...(Array.isArray(i.magias) && i.magias.length ? { magias: i.magias.slice(0, 30).filter(m => m && typeof m === 'object').map(m => ({
+      nome: texto(m.nome, 80) || 'Magia', ref: texto(m.ref, 60), cargas: inteiro(m.cargas, 1, 0, 50) })) } : {}),
   };
+}
+// Cargas de um item: máximo, gastas, quanto volta (texto, ex.: 2d4+2) e em qual descanso.
+function limparCargas(c) {
+  const max = inteiro(c.max, 1, 0, 99);
+  return { max, usados: inteiro(c.usados, 0, 0, max), recupera: texto(c.recupera, 20), quando: ['curto', 'longo', 'nunca'].includes(c.quando) ? c.quando : 'longo' };
 }
 const sintonizados = (p) => p.equipamentos.filter(i => i.sintonizado).length;
 
@@ -649,7 +658,7 @@ function itensPandora() {
     { nome: 'Arco Curto', qtd: 1, categoria: 'armas', notas: '1d6 Perfurante · Munição (24/96 m), Duas Mãos' },
     { nome: 'Armadura de Couro Batido', qtd: 1, categoria: 'armaduras', equipado: true, notas: 'Leve · CA 12 + Des' },
     { nome: 'Mochila de Carga (Bag of Holding)', qtd: 1, categoria: 'magicos', notas: 'Incomum. Por dentro: 60 cm de lado e 1,2 m de fundo; aguenta até 225 kg, sem passar de 1,8 m³. Pesa 2,25 kg, cheia ou vazia. Tirar um item dela é uma ação Usar. Rasgada ou sobrecarregada, é destruída e o conteúdo vai para o Plano Astral. Dentro de outro espaço extradimensional (Mochila Prática de Heward, Buraco Portátil), destrói os dois e abre um portal para o Plano Astral. Ar para 10 minutos, dividido entre quem estiver dentro. Anotado na ficha: (63).' },
-    { nome: 'Bracelete Astral dos Infernos', qtd: 1, categoria: 'magicos', notas: n('Bracelete Astral dos Infernos') },
+    { nome: 'Bracelete Astral dos Infernos', qtd: 1, categoria: 'magicos', notas: n('Bracelete Astral dos Infernos'), cargas: CARGAS_BRACELETE, magias: MAGIAS_BRACELETE },
     { nome: 'Frasco de algo vivo', qtd: 1, categoria: 'magicos', notas: n('Frasco de algo vivo') },
     { nome: 'Pergaminho de Necromancia (nível 5)', qtd: 1, categoria: 'consumiveis', notas: n('Pergaminho de Necromancia (nível 5)') },
     { nome: 'Pergaminho de Bola de Fogo (nível 3)', qtd: 1, categoria: 'consumiveis', notas: n('Pergaminho de Bola de Fogo (nível 3)') },
@@ -665,6 +674,17 @@ function itensPandora() {
   ].map(limparItem);
 }
 const RECURSO_BRACELETE = { nome: 'Cargas do Bracelete Astral', texto: 'Bracelete', max: 10, gastavel: true, reset: 'nunca' };
+// Bracelete: 10 cargas, volta 2d4+2 ao amanhecer (no app: no Descanso Longo, rolando ou pulando).
+const CARGAS_BRACELETE = { max: 10, usados: 0, recupera: '2d4+2', quando: 'longo' };
+const MAGIAS_BRACELETE = [
+  { nome: 'Detectar o Bem e o Mal', ref: 'detectar-o-bem-e-o-mal', cargas: 1 },
+  { nome: 'Proteção contra o Bem e o Mal', ref: 'protecao-contra-o-bem-e-o-mal', cargas: 1 },
+  { nome: 'Repreensão Infernal', ref: 'repreensao-infernal', cargas: 1 },
+  { nome: 'Esfera Flamejante', ref: 'esfera-flamejante', cargas: 2 },
+  { nome: 'Círculo Mágico', ref: 'circulo-magico', cargas: 3 },
+  { nome: 'Escudo de Fogo', ref: 'escudo-de-fogo', cargas: 4 },
+  { nome: 'Dissipar o Bem e o Mal', ref: 'dissipar-o-bem-e-o-mal', cargas: 5 },
+];
 function exemploPandora() {
   const talento = 'Talento: Iniciado em Magia (Clérigo)';
   return limparPersonagem({
@@ -675,7 +695,7 @@ function exemploPandora() {
     salvaguardas: { int: true, sab: true },
     pericias: { percepcao: 1, sobrevivencia: 1, arcanismo: 2, historia: 1, investigacao: 1 },
     atributoDestaque: 'des',
-    recursos: [{ nome: 'Sorte', texto: 'Sorte', max: 2, dado: 20, gastavel: true, reset: 'longo' }, RECURSO_BRACELETE],
+    recursos: [{ nome: 'Sorte', texto: 'Sorte', max: 2, dado: 20, gastavel: true, reset: 'longo' }],
     ataques: [
       { nome: 'Espada Longa', alcance: '1,5 m', tipo: 'Cortante', atributo: 'for', dano: '1d8' },
       { nome: 'Adaga', alcance: '6/18 m', tipo: 'Perfurante', atributo: 'des', dano: '1d4' },
@@ -740,6 +760,6 @@ if (typeof module !== 'undefined') {
     restanteRecurso, textoRecurso, descansarRecursos, limparRecurso, CATEGORIAS_ITEM, MAX_SINTONIZADOS, limparItem, sintonizados,
     nivelTotal, textoDadosDeVida, classeENivelDe, acharClasse, ESPACOS_COMPLETO, escalarEspaco, espacosDasClasses, aplicarEspacos,
     ganhaAumento, aplicarAumento, escalaTruque, escalarDados, sofrerDano, curar, dadosDeVidaRestantes, descansoLongo,
-    mediaDadoVida, ganhoDeNivel, novoPersonagem, limparPersonagem, limparAtaque, limparMagia, exemploPandora, pocoesPandora, itensPandora, DESCRICOES_POCOES, CATALOGO_POCOES, pocaoDoCatalogo, textoPocao, ehBebida, AMPOLAS_GARRAFAO, AMPOLAS_FRASCO, GARRAFOES, NOTAS_ITENS_PANDORA, RECURSO_BRACELETE, lerImportacao,
+    mediaDadoVida, ganhoDeNivel, novoPersonagem, limparPersonagem, limparAtaque, limparMagia, exemploPandora, pocoesPandora, itensPandora, DESCRICOES_POCOES, CATALOGO_POCOES, pocaoDoCatalogo, textoPocao, ehBebida, AMPOLAS_GARRAFAO, AMPOLAS_FRASCO, GARRAFOES, NOTAS_ITENS_PANDORA, RECURSO_BRACELETE, CARGAS_BRACELETE, MAGIAS_BRACELETE, limparCargas, lerImportacao,
   };
 }

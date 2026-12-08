@@ -158,8 +158,7 @@ teste('CA, deslocamento, iniciativa, salvaguardas e perícias com bônus', () =>
 });
 
 teste('recursos de classe e espaços por tipo', () => {
-  assert.deepStrictEqual(pandora.recursos, [{ nome: 'Sorte', texto: 'Sorte', max: 2, dado: 20, gastavel: true, reset: 'longo', recCurto: 0, recLongo: 0, usados: 0 },
-    { nome: 'Cargas do Bracelete Astral', texto: 'Bracelete', max: 10, dado: 0, gastavel: true, reset: 'nunca', recCurto: 0, recLongo: 0, usados: 0 }]);
+  assert.deepStrictEqual(pandora.recursos, [{ nome: 'Sorte', texto: 'Sorte', max: 2, dado: 20, gastavel: true, reset: 'longo', recCurto: 0, recLongo: 0, usados: 0 }]);
   assert.strictEqual(R.textoRecurso({ ...pandora.recursos[0], usados: 1 }), '1d20');
   const rs = [R.limparRecurso({ nome: 'A', max: 3, usados: 3, reset: 'curto' }), R.limparRecurso({ nome: 'B', max: 4, usados: 4, reset: 'longo', recCurto: 1 }),
     R.limparRecurso({ nome: 'C', max: 2, usados: 2, reset: 'nunca', recLongo: 1 })];
@@ -181,6 +180,12 @@ teste('equipamento por categoria', () => {
   assert.deepStrictEqual([R.AMPOLAS_GARRAFAO, R.AMPOLAS_FRASCO], [166, 4]);
   assert.strictEqual(pandora.equipamentos.filter(i => i.nome === 'Gosma de Mana').reduce((s, i) => s + i.qtd, 0), 3 * 166 + 8);
   assert.ok(!pandora.equipamentos.some(i => /Bracelete com ação/.test(i.nome)));
+  // Bracelete Astral: 10 cargas (voltam 2d4+2 no Descanso Longo) e 7 magias com custo em cargas
+  const br = pandora.equipamentos.find(i => i.nome === 'Bracelete Astral dos Infernos');
+  assert.deepStrictEqual(br.cargas, { max: 10, usados: 0, recupera: '2d4+2', quando: 'longo' });
+  assert.deepStrictEqual(br.magias.map(m => m.cargas), [1, 1, 1, 2, 3, 4, 5]);
+  assert.ok(br.magias.every(m => R.limparPersonagem(pandora).equipamentos.length && m.ref));
+  assert.ok(!('cargas' in R.limparItem({ nome: 'Corda' })), 'item comum não ganha cargas');
   assert.ok(R.ehBebida('Gosma de Mana') && R.ehBebida('Água com Gás') && !R.ehBebida('Óleo Escorregadio'));
   const noCinto = pandora.equipamentos.filter(i => i.categoria === 'pocoes' && /cinto/i.test(i.local)).reduce((s, i) => s + i.qtd, 0);
   assert.ok(noCinto <= 10, 'cinto leva no máximo 10');

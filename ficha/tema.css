@@ -468,3 +468,16 @@ body:has(#snackbar.visivel) .dialogo-fundo { padding-top: calc(62px + var(--seg-
 @media (orientation: landscape) and (max-height: 500px) {
   .snackbar, body .snackbar { height: calc(46px + var(--seg-topo)); }
 }
+
+/* ---------- Itens mágicos (magias que gastam cargas do item) ---------- */
+.dica-cargas { margin: 0 0 4px; padding: 0 14px; color: var(--mu); font-size: .78rem; }
+.carga-magia {
+  flex: none; min-width: 56px; margin-right: 8px; font-size: .75rem; font-weight: 700; color: var(--ouro);
+}
+.carga-magia.falta { color: var(--mu); }
+.cab-info { color: var(--mu); font-size: .78rem; }
+.bolas-cargas { flex-wrap: wrap; }
+#pg-itens-magicos .lista-linhas { padding: 4px 14px 8px; }
+#pg-itens-magicos .linha-espaco { padding-left: 0; padding-right: 0; }
+#pg-itens-magicos .dica-cargas { padding: 0; }
+#pg-itens-magicos .linha-item .nome { flex: 1; min-width: 0; line-height: 1.25; }

@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '17';
+const VERSAO_FICHA = '18';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -163,10 +163,24 @@ if (!ler('ficha.pandoraItens3', false)) {
     pocao('Água com Gás', gas * AMPOLAS_FRASCO, 'Mochila de Carga');
     pocao('Gosma de Mana', mana20 * AMPOLAS_GARRAFAO, GARRAFOES);
     pocao('Água com Gás', gas20 * AMPOLAS_GARRAFAO, GARRAFOES);
-    if (!x.recursos.some(r => /bracelete/i.test(r.nome))) x.recursos.push(limparRecurso(RECURSO_BRACELETE));
     migrouPocoes = true;
   }
   gravar('ficha.pandoraItens3', true);
+}
+// Uma vez só: o Bracelete Astral ganha cargas e magias próprias (página Itens mágicos);
+// o contador antigo "Cargas do Bracelete Astral" sai dos recursos (as cargas gastas passam para o item).
+if (!ler('ficha.braceleteMagias', false)) {
+  for (const x of personagens) {
+    const br = x.equipamentos.find(i => /^Bracelete Astral dos Infernos/i.test(i.nome));
+    if (!br) continue;
+    const velho = x.recursos.findIndex(r => /^Cargas do Bracelete/i.test(r.nome));
+    const usados = velho >= 0 ? x.recursos[velho].usados : 0;
+    if (velho >= 0) x.recursos.splice(velho, 1);
+    if (!br.cargas) br.cargas = limparCargas({ ...CARGAS_BRACELETE, usados });
+    if (!br.magias) br.magias = structuredClone(MAGIAS_BRACELETE);
+    migrouPocoes = true;
+  }
+  gravar('ficha.braceleteMagias', true);
 }
 let lixeira = carregarLista(CHAVE_LIXEIRA) || [];
 let p = pandoraNova || personagens.find(x => x.id === ler(CHAVE_ATUAL, '')) || personagens[0];
@@ -308,7 +322,7 @@ PAGINAS.forEach((pg, i) => {
 const GRUPOS = [
   ['ficha', [['pg-principal', 'Resumo'], ['pg-pericias', 'Perícias']]],
   ['combate', [['pg-ataques', 'Ataques'], ['pg-acoes', 'Ações']]],
-  ['magias', [['pg-magias', 'Magias']]],
+  ['magias', [['pg-magias', 'Magias'], ['pg-itens-magicos', 'Itens mágicos']]],
   ['diario', [['pg-detalhes', 'Detalhes'], ['pg-equipamento', 'Equipamento'], ['pg-galeria', 'Galeria']]],
 ];
 const idxDe = (id) => PAGINAS.indexOf($(id));
@@ -605,7 +619,7 @@ function selecao(opcoes, atual) {
 const paginasSujas = new Set();
 let detalhesTudo = false;
 const DESENHOS = [
-  () => desenharPrincipal(), () => desenharPericias(), () => desenharAtaques(), () => desenharAcoes(), () => desenharMagias(),
+  () => desenharPrincipal(), () => desenharPericias(), () => desenharAtaques(), () => desenharAcoes(), () => desenharMagias(), () => desenharItensMagicos(),
   () => {
     // Detalhes é refeita sempre, menos enquanto alguém digita nela (para não perder o cursor).
     const pg = $('pg-detalhes');
@@ -1392,6 +1406,7 @@ function folhaDescanso() {
             Object.assign(p, descansoLongo(p));
             if (temPortento()) p.portento = [];
           });
+          recuperarCargasDosItens();   // Bracelete Astral etc.: rola (ou pula) quanto volta
         }))));
   });
 }
