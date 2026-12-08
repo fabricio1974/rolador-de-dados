@@ -38,7 +38,7 @@ function folhaPocao(i) {
   abrirFolha(it.nome, (corpo) => {
     corpo.append(dica(`${it.local || 'Sem lugar'} · ×${it.qtd}` + (ehCinto(it.local) ? ` · cinto com ${noCinto()}/${MAX_CINTO}` : '')));
     if (it.notas) corpo.append(el('p', 'notas-magia', it.notas));
-    const beber = /po[cç][aã]o/i.test(it.nome) ? 'Beber' : 'Usar';
+    const beber = ehBebida(it.nome) ? 'Beber' : 'Usar';
     if (it.qtd > 0) corpo.append(linhaBotoes(botaoFolha(`${beber} (gasta 1)`, 'principal', () => fecharFolha(() => beberPocao(i)))));
     const outros = lugaresPocoes().filter(l => l !== it.local);
     if (it.qtd > 0 && outros.length) {
@@ -129,7 +129,9 @@ function cartaoEquipamento(campoTexto) {
         if (!grupos.has(g)) grupos.set(g, []);
         grupos.get(g).push(par);
       }
-      const ordem = [...grupos.keys()].sort((a, b) => (a === 'Sem lugar') - (b === 'Sem lugar') || a.localeCompare(b, 'pt'));
+      // Cinto primeiro, depois mochila e outros lugares; garrafões (estoque) e "Sem lugar" por último.
+      const peso = (g) => (ehCinto(g) ? 0 : g === 'Sem lugar' ? 3 : /garraf/i.test(g) ? 2 : 1);
+      const ordem = [...grupos.keys()].sort((a, b) => peso(a) - peso(b) || a.localeCompare(b, 'pt'));
       for (const g of ordem) {
         const doGrupo = grupos.get(g);
         const cab = el('div', 'grupo-pocoes');
@@ -217,7 +219,7 @@ function cartaoEquipamento(campoTexto) {
     // (sem estoque o botão fica invisível, mas ocupa o lugar: as quantidades ficam alinhadas)
     let mostrarUsar = () => {};
     if (it.categoria === 'pocoes' && typeof beberPocao === 'function') {
-      const usar = el('button', 'usar-pocao', /po[cç][aã]o/i.test(it.nome) ? 'Beber' : 'Usar');
+      const usar = el('button', 'usar-pocao', ehBebida(it.nome) ? 'Beber' : 'Usar');
       usar.type = 'button';
       usar.addEventListener('click', () => { if (it.qtd > 0) beberPocao(i); });
       mostrarUsar = () => {

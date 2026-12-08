@@ -575,8 +575,14 @@ const CATALOGO_POCOES = [
   { nome: 'Óleo Escorregadio', raridade: 'Incomum', tipo: 'Óleo', efeito: 'Uso 1 (untar): leva 10 minutos para aplicar e cobre uma criatura Média ou menor com o equipamento. A criatura recebe o efeito de Liberdade de Movimento por 8 horas: imune a agarrão e a ficar Impedida, e ignora terreno difícil.\nUso 2 (derramar): ação Mágica. Cria uma área de Graxa de 3 × 3 m no chão, que dura 8 horas.' },
   { nome: 'Veneno Avançado', raridade: 'Incomum', tipo: 'Veneno (aplicado em arma)', aplicacao: 'Ação bônus. Cobre uma arma ou até 3 munições e dura 1 minuto.', efeito: 'Ao acertar, o alvo faz salvaguarda de Constituição CD 10. Se falhar, sofre +3d4 de dano de veneno.', obs: 'Regra da mesa.' },
   { nome: 'Folhas dos Sonhos', raridade: 'Incomum', tipo: 'Droga', efeito: 'Ao consumir, você pode entrar num transe e fica Inconsciente por 1 hora. Sofrer dano encerra o transe. Se completar a hora inteira, uma vez antes do seu próximo descanso longo você pode usar sua reação para rolar de novo um teste de d20 e ficar com o novo resultado.\nVício: usar essa reação vicia. Enquanto viciado, você tem desvantagem em salvaguardas; uma nova dose suspende esse efeito até o fim do próximo descanso longo. O vício só acaba com Restauração Maior ou depois de 30 dias sem consumir.', obs: 'Grim Hollow, Campaign Guide 2024, p. 262.' },
+  { nome: 'Gosma de Mana', raridade: 'Da mesa', tipo: 'Poção (ampola de 120 ml)', efeito: 'Recupera um espaço de magia de 1º ciclo (1º nível).', obs: 'Garrafão de 20 L ≈ 166 ampolas; frasco de 500 ml ≈ 4 ampolas.' },
+  { nome: 'Água com Gás', raridade: 'Da mesa', tipo: 'Poção (ampola de 120 ml)', efeito: 'Ação bônus: você ganha 1d4 Pontos de Vida temporários.', obs: 'Garrafão de 20 L ≈ 166 ampolas; frasco de 500 ml ≈ 4 ampolas.' },
   { nome: 'Gristaline', raridade: 'Incomum', tipo: 'Poção', duracao: '1 hora', efeito: 'Seu valor de Força passa a ser 19 (se já não for maior). Durante o efeito, você tem desvantagem em testes e salvaguardas de Inteligência.\nPasta nojenta feita de ossos moídos de mouruge, carne podre e lama.', obs: 'Grim Hollow, Monster Grimoire 2024, p. 414.' },
 ];
+// Bebida (Beber) ou outra coisa (Usar: veneno, óleo, droga).
+const ehBebida = (nome) => /po[cç][aã]o|gosma|[aá]gua/i.test(nome || '');
+// Ampola = o tamanho da Poção de Cura (4 onças ≈ 120 ml). Garrafão de 20 L e frasco de 500 ml em ampolas.
+const ML_AMPOLA = 120, AMPOLAS_GARRAFAO = Math.floor(20000 / ML_AMPOLA), AMPOLAS_FRASCO = Math.floor(500 / ML_AMPOLA);
 // Acha a poção do catálogo pelo nome ("Poção de Resistência (Ácido)" acha "Poção de Resistência").
 const semAcentoPocao = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 function pocaoDoCatalogo(nome) {
@@ -595,6 +601,7 @@ function textoPocao(c) {
 }
 const DESCRICOES_POCOES = Object.fromEntries(CATALOGO_POCOES.map(c => [c.nome, textoPocao(c)]));
 DESCRICOES_POCOES['Poção de Resistência (Ácido)'] = textoPocao(CATALOGO_POCOES.find(c => c.nome === 'Poção de Resistência')).replace('definido na fabricação: ácido, frio, fogo, energia, elétrico, necrótico, veneno, psíquico, radiante ou trovão', 'ácido (definido na fabricação)');
+const GARRAFOES = 'Garrafões (20 L)';
 // Poções da Pandora (da ficha antiga), já separadas por onde estão.
 function pocoesPandora() {
   const cinto = 'Cinto de poções', bolsa = 'Mochila de Carga';
@@ -609,36 +616,55 @@ function pocoesPandora() {
     { nome: 'Poção de Crescimento', qtd: 1, local: bolsa },
     { nome: 'Poção de Escalada', qtd: 2, local: bolsa },
     { nome: 'Gristaline', qtd: 1, local: bolsa },
+    { nome: 'Gosma de Mana', qtd: 2 * AMPOLAS_FRASCO, local: bolsa },
+    { nome: 'Água com Gás', qtd: AMPOLAS_FRASCO, local: bolsa },
+    { nome: 'Gosma de Mana', qtd: 3 * AMPOLAS_GARRAFAO, local: GARRAFOES },
+    { nome: 'Água com Gás', qtd: 2 * AMPOLAS_GARRAFAO, local: GARRAFOES },
   ].map(x => limparItem({ ...x, categoria: 'pocoes', notas: DESCRICOES_POCOES[x.nome] || '' }));
 }
 // O resto do equipamento da Pandora (do texto da ficha antiga), cada coisa na sua aba.
+const BRACELETE_ASTRAL = 'Item maravilhoso, muito raro (requer sintonização por um Bruxo, Clérigo ou Mago).\n' +
+  'Pulseira que permite ver, comungar ou manifestar fenômenos com poderes de além do Plano Material.\n' +
+  'Esfera: com uma ação, tire o bracelete e segure-o na palma da mão. Ele se abre em quatro anéis que giram sozinhos (um astrolábio).\n' +
+  'Cargas: 10, usadas só na forma de esfera. Recupera 2d4 + 2 cargas gastas ao amanhecer. Ao gastar a última carga, volta a ser bracelete; você também pode fechá-lo com uma ação.\n' +
+  'Magias (segurando a esfera, com seu modificador de conjuração e sua CD; componente material de 100 PO ou mais ainda é necessário, os mais baratos são ignorados):\n' +
+  '• 1 carga: Detectar o Bem e o Mal\n• 1 carga: Proteção contra o Bem e o Mal\n• 1 carga: Repreensão Infernal\n• 2 cargas: Esfera Flamejante\n' +
+  '• 3 cargas: Círculo Mágico\n• 4 cargas: Escudo de Fogo\n• 5 cargas: Dissipar o Bem e o Mal';
+const NOTAS_ITENS_PANDORA = {
+  'Bracelete Astral dos Infernos': BRACELETE_ASTRAL,
+  'Varinha': 'Foco Arcano (10 PO, 0,5 kg). Uma Maga pode usá-la como foco de conjuração: substitui os componentes materiais sem custo em PO (os M* continuam precisando do material).',
+  'Óleo (frasco)': 'Óleo comum (1 PP).\nJogar: no lugar de um ataque, numa criatura ou objeto a até 6 m. Salvaguarda de Destreza (CD 8 + seu mod. de Destreza + Proficiência) ou fica coberto de óleo; se sofrer dano de Fogo antes de secar (1 minuto), leva +5 de dano de Fogo.\nDerramar: ação Usar, cobre um quadrado de 1,5 m a até 1,5 m de você. Aceso, queima por 2 rodadas e causa 5 de dano de Fogo a quem entrar ou terminar o turno ali (uma vez por turno).\nCombustível: queima 6 horas numa lamparina ou lanterna.',
+  'Pergaminho de Necromancia (nível 5)': 'Magia de necromancia de nível 5 (qual magia: ainda não se sabe).',
+  'Pergaminho de Bola de Fogo (nível 3)': 'Magia Bola de Fogo, nível 3.',
+  'Frasco de algo vivo': 'Um feto vivo de uma tentativa de absorver a ilha. Quem beber pode ficar muito poderoso ou se tornar hospedeiro de algo.',
+  'Kit de Sacerdote': 'Pacote de Sacerdote (33 PO): mochila, cobertor, água benta, lamparina, 7 dias de rações, túnica e caixa de fogo.',
+  'Cantil de água de coco': '',
+};
+// O resto do equipamento da Pandora, cada coisa na sua aba.
 function itensPandora() {
+  const n = (nome) => NOTAS_ITENS_PANDORA[nome] || '';
   return [
     { nome: 'Adaga', qtd: 4, categoria: 'armas', notas: '1d4 Perfurante · Acuidade, Leve, Arremesso (6/18 m)' },
     { nome: 'Espada Longa', qtd: 1, categoria: 'armas', notas: '1d8 Cortante · Versátil (1d10)' },
     { nome: 'Arco Curto', qtd: 1, categoria: 'armas', notas: '1d6 Perfurante · Munição (24/96 m), Duas Mãos' },
     { nome: 'Armadura de Couro Batido', qtd: 1, categoria: 'armaduras', equipado: true, notas: 'Leve · CA 12 + Des' },
     { nome: 'Mochila de Carga (Bag of Holding)', qtd: 1, categoria: 'magicos', notas: 'Incomum. Por dentro: 60 cm de lado e 1,2 m de fundo; aguenta até 225 kg, sem passar de 1,8 m³. Pesa 2,25 kg, cheia ou vazia. Tirar um item dela é uma ação Usar. Rasgada ou sobrecarregada, é destruída e o conteúdo vai para o Plano Astral. Dentro de outro espaço extradimensional (Mochila Prática de Heward, Buraco Portátil), destrói os dois e abre um portal para o Plano Astral. Ar para 10 minutos, dividido entre quem estiver dentro. Anotado na ficha: (63).' },
-    { nome: 'Varinha', qtd: 1, categoria: 'magicos' },
-    { nome: 'Bracelete de alguém do navio', qtd: 1, categoria: 'magicos' },
-    { nome: 'Bracelete com ação', qtd: 1, categoria: 'magicos' },
-    { nome: 'Pergaminho de Necromancia (nível 5)', qtd: 1, categoria: 'consumiveis' },
-    { nome: 'Pergaminho de Bola de Fogo (nível 3)', qtd: 1, categoria: 'consumiveis' },
-    { nome: 'Frasco de água com gás', qtd: 1, categoria: 'consumiveis', notas: 'Ação Bônus: 1d4 PV temporários.' },
-    { nome: 'Frasco de gosma de mana', qtd: 2, categoria: 'consumiveis' },
-    { nome: 'Frasco de 20 litros de gosma de mana', qtd: 3, categoria: 'consumiveis' },
-    { nome: 'Frasco de 20 litros de água gaseificada', qtd: 2, categoria: 'consumiveis' },
-    { nome: 'Frasco de algo vivo', qtd: 1, categoria: 'consumiveis' },
-    { nome: 'Frasco de óleo', qtd: 2, categoria: 'consumiveis' },
+    { nome: 'Bracelete Astral dos Infernos', qtd: 1, categoria: 'magicos', notas: n('Bracelete Astral dos Infernos') },
+    { nome: 'Frasco de algo vivo', qtd: 1, categoria: 'magicos', notas: n('Frasco de algo vivo') },
+    { nome: 'Pergaminho de Necromancia (nível 5)', qtd: 1, categoria: 'consumiveis', notas: n('Pergaminho de Necromancia (nível 5)') },
+    { nome: 'Pergaminho de Bola de Fogo (nível 3)', qtd: 1, categoria: 'consumiveis', notas: n('Pergaminho de Bola de Fogo (nível 3)') },
+    { nome: 'Óleo (frasco)', qtd: 2, categoria: 'consumiveis', notas: n('Óleo (frasco)') },
     { nome: 'Cantil de água de coco', qtd: 1, categoria: 'consumiveis' },
     { nome: 'Ferramentas de Ladrão', qtd: 1, categoria: 'ferramentas' },
     { nome: 'Kit de Jogos', qtd: 1, categoria: 'ferramentas' },
-    { nome: 'Kit de Sacerdote', qtd: 1, categoria: 'diversos' },
+    { nome: 'Varinha', qtd: 1, categoria: 'ferramentas', notas: n('Varinha') },
+    { nome: 'Kit de Sacerdote', qtd: 1, categoria: 'diversos', notas: n('Kit de Sacerdote') },
     { nome: 'Casca de árvore (mapa)', qtd: 1, categoria: 'diversos' },
     { nome: 'Frasco de tinta lacrado', qtd: 1, categoria: 'diversos' },
     { nome: 'Cristais coloridos que brilham', qtd: 1, categoria: 'diversos' },
   ].map(limparItem);
 }
+const RECURSO_BRACELETE = { nome: 'Cargas do Bracelete Astral', texto: 'Bracelete', max: 10, gastavel: true, reset: 'nunca' };
 function exemploPandora() {
   const talento = 'Talento: Iniciado em Magia (Clérigo)';
   return limparPersonagem({
@@ -649,7 +675,7 @@ function exemploPandora() {
     salvaguardas: { int: true, sab: true },
     pericias: { percepcao: 1, sobrevivencia: 1, arcanismo: 2, historia: 1, investigacao: 1 },
     atributoDestaque: 'des',
-    recursos: [{ nome: 'Sorte', texto: 'Sorte', max: 2, dado: 20, gastavel: true, reset: 'longo' }],
+    recursos: [{ nome: 'Sorte', texto: 'Sorte', max: 2, dado: 20, gastavel: true, reset: 'longo' }, RECURSO_BRACELETE],
     ataques: [
       { nome: 'Espada Longa', alcance: '1,5 m', tipo: 'Cortante', atributo: 'for', dano: '1d8' },
       { nome: 'Adaga', alcance: '6/18 m', tipo: 'Perfurante', atributo: 'des', dano: '1d4' },
@@ -714,6 +740,6 @@ if (typeof module !== 'undefined') {
     restanteRecurso, textoRecurso, descansarRecursos, limparRecurso, CATEGORIAS_ITEM, MAX_SINTONIZADOS, limparItem, sintonizados,
     nivelTotal, textoDadosDeVida, classeENivelDe, acharClasse, ESPACOS_COMPLETO, escalarEspaco, espacosDasClasses, aplicarEspacos,
     ganhaAumento, aplicarAumento, escalaTruque, escalarDados, sofrerDano, curar, dadosDeVidaRestantes, descansoLongo,
-    mediaDadoVida, ganhoDeNivel, novoPersonagem, limparPersonagem, limparAtaque, limparMagia, exemploPandora, pocoesPandora, itensPandora, DESCRICOES_POCOES, CATALOGO_POCOES, pocaoDoCatalogo, textoPocao, lerImportacao,
+    mediaDadoVida, ganhoDeNivel, novoPersonagem, limparPersonagem, limparAtaque, limparMagia, exemploPandora, pocoesPandora, itensPandora, DESCRICOES_POCOES, CATALOGO_POCOES, pocaoDoCatalogo, textoPocao, ehBebida, AMPOLAS_GARRAFAO, AMPOLAS_FRASCO, GARRAFOES, NOTAS_ITENS_PANDORA, RECURSO_BRACELETE, lerImportacao,
   };
 }

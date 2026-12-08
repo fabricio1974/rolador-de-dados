@@ -158,7 +158,8 @@ teste('CA, deslocamento, iniciativa, salvaguardas e perícias com bônus', () =>
 });
 
 teste('recursos de classe e espaços por tipo', () => {
-  assert.deepStrictEqual(pandora.recursos, [{ nome: 'Sorte', texto: 'Sorte', max: 2, dado: 20, gastavel: true, reset: 'longo', recCurto: 0, recLongo: 0, usados: 0 }]);
+  assert.deepStrictEqual(pandora.recursos, [{ nome: 'Sorte', texto: 'Sorte', max: 2, dado: 20, gastavel: true, reset: 'longo', recCurto: 0, recLongo: 0, usados: 0 },
+    { nome: 'Cargas do Bracelete Astral', texto: 'Bracelete', max: 10, dado: 0, gastavel: true, reset: 'nunca', recCurto: 0, recLongo: 0, usados: 0 }]);
   assert.strictEqual(R.textoRecurso({ ...pandora.recursos[0], usados: 1 }), '1d20');
   const rs = [R.limparRecurso({ nome: 'A', max: 3, usados: 3, reset: 'curto' }), R.limparRecurso({ nome: 'B', max: 4, usados: 4, reset: 'longo', recCurto: 1 }),
     R.limparRecurso({ nome: 'C', max: 2, usados: 2, reset: 'nunca', recLongo: 1 })];
@@ -174,14 +175,19 @@ teste('recursos de classe e espaços por tipo', () => {
 });
 
 teste('equipamento por categoria', () => {
-  assert.strictEqual(pandora.equipamentos.filter(i => i.categoria === 'pocoes').length, 10);   // poções da Pandora, por lugar
-  assert.deepStrictEqual([...new Set(pandora.equipamentos.filter(i => i.categoria === 'pocoes').map(i => i.local))], ['Cinto de poções', 'Mochila de Carga']);
+  assert.strictEqual(pandora.equipamentos.filter(i => i.categoria === 'pocoes').length, 14);   // poções da Pandora, por lugar
+  assert.deepStrictEqual([...new Set(pandora.equipamentos.filter(i => i.categoria === 'pocoes').map(i => i.local))], ['Cinto de poções', 'Mochila de Carga', 'Garrafões (20 L)']);
+  // Ampolas de 120 ml (como a Poção de Cura): garrafão de 20 L = 166, frasco de 500 ml = 4
+  assert.deepStrictEqual([R.AMPOLAS_GARRAFAO, R.AMPOLAS_FRASCO], [166, 4]);
+  assert.strictEqual(pandora.equipamentos.filter(i => i.nome === 'Gosma de Mana').reduce((s, i) => s + i.qtd, 0), 3 * 166 + 8);
+  assert.ok(!pandora.equipamentos.some(i => /Bracelete com ação/.test(i.nome)));
+  assert.ok(R.ehBebida('Gosma de Mana') && R.ehBebida('Água com Gás') && !R.ehBebida('Óleo Escorregadio'));
   const noCinto = pandora.equipamentos.filter(i => i.categoria === 'pocoes' && /cinto/i.test(i.local)).reduce((s, i) => s + i.qtd, 0);
   assert.ok(noCinto <= 10, 'cinto leva no máximo 10');
   for (const c of ['armas', 'armaduras', 'magicos', 'consumiveis', 'ferramentas', 'diversos']) assert.ok(pandora.equipamentos.some(i => i.categoria === c), c);
   assert.ok(pandora.equipamentos.find(i => i.nome === 'Poção de Cura').notas.includes('2d4+2'));
-  // Catálogo de poções: 17 da lista do jogador, todas com descrição; nomes com detalhe acham a base
-  assert.strictEqual(R.CATALOGO_POCOES.length, 17);
+  // Catálogo de poções: 17 da lista do jogador + gosma de mana e água com gás, todas com descrição; nomes com detalhe acham a base
+  assert.strictEqual(R.CATALOGO_POCOES.length, 19);
   assert.strictEqual(R.pocaoDoCatalogo('Poção de Resistência (Ácido)').nome, 'Poção de Resistência');
   assert.strictEqual(R.pocaoDoCatalogo('Poção do Crescimento').nome, 'Poção de Crescimento');
   assert.ok(pandora.equipamentos.filter(i => i.categoria === 'pocoes').every(i => i.notas), 'toda poção da Pandora tem descrição');

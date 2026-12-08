@@ -107,7 +107,7 @@ function desenharAcoes() {
   // Poções no inventário: beber é Ação Bônus (cura rola sozinha e gasta uma).
   p.equipamentos.forEach((it, i) => {
     if (it.qtd <= 0 || !(it.categoria === 'pocoes' || /po[cç][aã]o/i.test(it.nome))) return;
-    secoes.bonus.push(pilula(`${/po[cç][aã]o/i.test(it.nome) ? 'Beber' : 'Usar'}: ${it.nome}`, `×${it.qtd}`, () => beberPocao(i)));
+    secoes.bonus.push(pilula(`${ehBebida(it.nome) ? 'Beber' : 'Usar'}: ${it.nome}`, `×${it.qtd}`, () => beberPocao(i)));
   });
 
   // Presságios (Adivinho): os d20 guardados, toque para marcar como usado.
@@ -171,9 +171,14 @@ function regraAcao(nome, texto) {
 async function beberPocao(i) {
   const it = p.equipamentos[i];
   const cura = POCOES.find(([re]) => re.test(it.nome));
-  const beber = /po[cç][aã]o/i.test(it.nome);
+  const beber = ehBebida(it.nome);
+  const mana = /gosma de mana/i.test(it.nome), gas = /[aá]gua com g[aá]s/i.test(it.nome);
+  const e1 = p.espacos[1];
   const ok = await dialogo(`${beber ? 'Beber' : 'Usar'} ${it.nome}?`, (corpo) => corpo.append(el('p', 'dialogo-dica',
-    `${beber ? 'Ação Bônus. ' : ''}Restam ${it.qtd}.` + (cura ? ` Cura ${cura[1]}: role e digite quanto curou.` : '') + (it.notas ? `\n${it.notas}` : ''))), [{ texto: 'Cancelar', valor: false }, { texto: beber ? 'Beber' : 'Usar', valor: true }]);
+    `${/po[cç][aã]o/i.test(it.nome) || gas ? 'Ação Bônus. ' : ''}Restam ${it.qtd}.` + (cura ? ` Cura ${cura[1]}: role e digite quanto curou.` : '')
+    + (gas ? ' Role 1d4 e digite os PV temporários.' : '')
+    + (mana ? (e1 && e1.usados > 0 ? ` Devolve 1 espaço de 1º nível (${e1.max - e1.usados}/${e1.max} agora).` : ' Seus espaços de 1º nível já estão cheios.') : '')
+    + (it.notas ? `\n${it.notas}` : ''))), [{ texto: 'Cancelar', valor: false }, { texto: beber ? 'Beber' : 'Usar', valor: true }]);
   if (!ok) return;
   const antes = structuredClone(p);
   const alvo = p;
@@ -183,9 +188,17 @@ async function beberPocao(i) {
     if (v === null || p !== alvo) return;
     n = v;
   }
+  if (gas) {
+    const v = await pedirNumero('PV temporários', 'Role 1d4 e digite o resultado.', { min: 1, max: 4, ok: 'OK' });
+    if (v === null || p !== alvo) return;
+    n = v;
+  }
   p.equipamentos[i].qtd -= 1;
   let msg = `${it.nome}: restam ${p.equipamentos[i].qtd}`;
   if (cura) { p.pv = curar(p, n); msg = `+${n} PV (${p.pv}/${p.pvMax}) · ${msg}`; }
+  // PV temporários não somam: fica o maior.
+  if (gas) { p.pvTemp = Math.max(p.pvTemp, n); msg = `${p.pvTemp} PV temporários · ${msg}`; }
+  if (mana && e1 && e1.usados > 0) { e1.usados -= 1; msg = `+1 espaço de 1º nível (${e1.max - e1.usados}/${e1.max}) · ${msg}`; }
   salvar();
   desenhar();
   avisar(msg, 'Desfazer', () => { const k = personagens.indexOf(p); personagens[k] = antes; p = antes; salvar(); desenhar(true); });

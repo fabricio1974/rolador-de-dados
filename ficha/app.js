@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '16';
+const VERSAO_FICHA = '17';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -133,6 +133,40 @@ if (!ler('ficha.pocoes3', false)) {
     if (c && antigas.has(i.notas)) { i.notas = DESCRICOES_POCOES[i.nome] || textoPocao(c); migrouPocoes = true; }
   }
   gravar('ficha.pocoes3', true);
+}
+// Uma vez só: equipamento da Pandora organizado (lista das anotações). Gosma de mana e água com gás
+// viram ampolas (120 ml, como a Poção de Cura) na aba Poções; nada que não esteja na lista é apagado.
+if (!ler('ficha.pandoraItens3', false)) {
+  for (const x of personagens) {
+    if (!/^pandora$/i.test(x.nome)) continue;
+    const eq = x.equipamentos;
+    const achar = (re) => eq.find(i => re.test(i.nome));
+    const tirar = (re) => { let q = 0; for (let k = eq.length - 1; k >= 0; k--) if (eq[k].categoria !== 'pocoes' && re.test(eq[k].nome)) { q += eq[k].qtd; eq.splice(k, 1); } return q; };
+    tirar(/^Bracelete com ação$/i);
+    const br = achar(/^Bracelete de alguém do navio/i) || achar(/^Bracelete Astral/i);
+    if (br) { br.nome = 'Bracelete Astral dos Infernos'; br.categoria = 'magicos'; if (!br.notas) br.notas = NOTAS_ITENS_PANDORA[br.nome]; }
+    const oleo = achar(/^Frasco de óleo$/i);
+    if (oleo) oleo.nome = 'Óleo (frasco)';
+    const vivo = achar(/^Frasco de algo vivo/i);
+    if (vivo) vivo.categoria = 'magicos';
+    const vara = achar(/^Varinha$/i);
+    if (vara) vara.categoria = 'ferramentas';
+    for (const i of eq) if (!i.notas && NOTAS_ITENS_PANDORA[i.nome]) i.notas = NOTAS_ITENS_PANDORA[i.nome];
+    // Garrafões de 20 L e frascos de 500 ml → ampolas na aba Poções.
+    const mana20 = tirar(/^Frascos? de 20 litros de gosma de mana/i), gas20 = tirar(/^Frascos? de 20 litros de água gaseificada/i);
+    const mana = tirar(/^Frascos? de gosma de mana/i), gas = tirar(/^Frascos? de água com gás/i);
+    const pocao = (nome, qtd, local) => {
+      if (!qtd || eq.some(i => i.categoria === 'pocoes' && i.nome === nome && i.local === local)) return;
+      eq.push(limparItem({ nome, qtd, categoria: 'pocoes', local, notas: DESCRICOES_POCOES[nome] }));
+    };
+    pocao('Gosma de Mana', mana * AMPOLAS_FRASCO, 'Mochila de Carga');
+    pocao('Água com Gás', gas * AMPOLAS_FRASCO, 'Mochila de Carga');
+    pocao('Gosma de Mana', mana20 * AMPOLAS_GARRAFAO, GARRAFOES);
+    pocao('Água com Gás', gas20 * AMPOLAS_GARRAFAO, GARRAFOES);
+    if (!x.recursos.some(r => /bracelete/i.test(r.nome))) x.recursos.push(limparRecurso(RECURSO_BRACELETE));
+    migrouPocoes = true;
+  }
+  gravar('ficha.pandoraItens3', true);
 }
 let lixeira = carregarLista(CHAVE_LIXEIRA) || [];
 let p = pandoraNova || personagens.find(x => x.id === ler(CHAVE_ATUAL, '')) || personagens[0];
