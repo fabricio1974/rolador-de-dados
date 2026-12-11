@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '18';
+const VERSAO_FICHA = '19';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -181,6 +181,16 @@ if (!ler('ficha.braceleteMagias', false)) {
     migrouPocoes = true;
   }
   gravar('ficha.braceleteMagias', true);
+}
+// Uma vez só (v19): editar o item apagava as cargas e as magias do Bracelete Astral; devolve.
+if (!ler('ficha.braceleteMagias2', false)) {
+  for (const x of personagens) {
+    const br = x.equipamentos.find(i => /^Bracelete Astral/i.test(i.nome));
+    if (!br) continue;
+    if (!br.cargas) { br.cargas = limparCargas(CARGAS_BRACELETE); migrouPocoes = true; }
+    if (!br.magias) { br.magias = structuredClone(MAGIAS_BRACELETE); migrouPocoes = true; }
+  }
+  gravar('ficha.braceleteMagias2', true);
 }
 let lixeira = carregarLista(CHAVE_LIXEIRA) || [];
 let p = pandoraNova || personagens.find(x => x.id === ler(CHAVE_ATUAL, '')) || personagens[0];

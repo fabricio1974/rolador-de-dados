@@ -354,7 +354,8 @@ async function editarItem(i) {
         avisar(`Já tem ${MAX_SINTONIZADOS} itens sintonizados (o máximo).`); return undefined;
       }
       return {
-        item: limparItem({ nome: n, qtd: numeroDe(qtd, 1), categoria: c, notas: notas.value, foto: ctx.foto, local: c === 'pocoes' ? local.input.value.trim() : it.local,
+        // ...it: guarda o que o formulário não mostra (cargas e magias do item).
+        item: limparItem({ ...it, nome: n, qtd: numeroDe(qtd, 1), categoria: c, notas: notas.value, foto: ctx.foto, local: c === 'pocoes' ? local.input.value.trim() : it.local,
           sintonizado: c === 'magicos' && sint.caixa.checked, equipado: !equip.hidden && equip.caixa.checked }),
         ataque: novo && c === 'armas' && atacar.caixa.checked ? (ctx.escolhido || null) : undefined,
         arquivo: ctx.arquivo, urlArquivo: ctx.urlArquivo,
