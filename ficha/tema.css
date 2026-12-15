@@ -492,3 +492,21 @@ body:has(#snackbar.visivel) .dialogo-fundo { padding-top: calc(62px + var(--seg-
 .chip-bencao.esgotado { border-color: #3a3a3a; }
 .chip-bencao.cicatriz { background: none; border-color: var(--verm); }
 .chip-bencao.cicatriz span { color: #d98a8a; }
+
+/* ---------- Sincronização: escolhas do Mestre (sincronia.js) ---------- */
+.caixa-escolhas {
+  position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + var(--seg-baixo)); z-index: 18;
+  width: min(calc(var(--largura) - 24px), 560px); max-height: 55vh; overflow-y: auto;
+  background: var(--sup); color: var(--tx); border: 1px solid var(--ouro); border-radius: 18px;
+  padding: 12px 14px; box-shadow: 0 6px 24px rgba(0,0,0,.6);
+}
+.escolhas-cab { display: flex; flex-direction: column; gap: 2px; margin-bottom: 6px; }
+.escolhas-cab b { font-size: 1.05rem; color: var(--ouro); }
+.escolhas-cab small, .escolhas-texto { color: var(--mu); }
+.escolhas-texto { margin: 0 0 8px; line-height: 1.4; }
+.escolhas-opcoes { display: flex; flex-direction: column; gap: 8px; }
+.escolha-opcao { text-align: left; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid #3a3a3a; background: rgba(255,255,255,.04); color: var(--tx); min-height: 48px; }
+.escolha-opcao span { color: var(--mu); font-size: .92rem; line-height: 1.35; }
+.escolha-opcao:active { border-color: var(--ouro); }
+.config-sync { margin-top: 18px; padding-top: 12px; border-top: 1px dashed #3a3a3a; }
+.sync-codigo b { font-family: ui-monospace, monospace; font-size: 1.15rem; letter-spacing: .08em; color: var(--ouro); user-select: all; }

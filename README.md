@@ -10,6 +10,8 @@ e monstros com imagem e rolagens com nome, 10 temas de cores. Funciona offline.
 
 **Modo roguelike** (Ficha → menu ⋮ → Configurações, por personagem): bênçãos permanentes de campanha com nome à escolha (Têmperas, Brasas...), cada uma com usos e recarga (descanso curto, longo ou nunca), e Cicatrizes. Aparecem no topo da página Ações; as que gastam Ação, Ação Bônus ou Reação entram também nessas listas. Os descansos recarregam e o Exportar leva tudo junto.
 
+**Sincronizar com o Mestre** (Configurações, por personagem): põe a ficha online num código (Supabase, tabela `rpg_fichas`, acesso só por funções `rpg_ficha_*`). O app confere a cada 4 s: o que o Mestre muda aparece sozinho, as edições do jogador sobem em ~1 s, e as escolhas que o Mestre oferece aparecem como botões numa caixa no rodapé. Sem internet continua tudo no aparelho.
+
 ## Notação
 
 | Expressão | Significado |

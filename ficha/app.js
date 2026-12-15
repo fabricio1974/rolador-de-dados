@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '20';
+const VERSAO_FICHA = '21';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -198,6 +198,7 @@ let p = pandoraNova || personagens.find(x => x.id === ler(CHAVE_ATUAL, '')) || p
 function salvar() {
   const ok = gravar(CHAVE, personagens) && gravar(CHAVE_ATUAL, p.id) && gravar(CHAVE_LIXEIRA, lixeira);
   if (!ok) avisar('Não consegui salvar: a memória do navegador está cheia.');
+  if (typeof aoSalvarSincronia === 'function') aoSalvarSincronia();   // sincronia.js
 }
 if (pandoraNova || migrouPocoes) salvar();
 // Para os campos de texto: salva um pouco depois de parar de digitar.

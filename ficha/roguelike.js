@@ -22,7 +22,8 @@ function folhaConfiguracoes() {
       dica('Para campanhas em que cada vitória dá uma bênção permanente (Têmperas, Brasas...). Elas aparecem no topo da página Ações, com usos e recarga; as que gastam Ação, Ação Bônus ou Reação entram também nessas listas. Vale só para este personagem e vai junto ao exportar a ficha.'),
       campo('Nome das bênçãos', nome),
       cic,
-      dica('Cicatrizes: marcas permanentes de uma derrota (por exemplo, a regra de derrota do Ato I).'));
+      dica('Cicatrizes: marcas permanentes de uma derrota (por exemplo, a regra de derrota do Ato I).'),
+      secaoSincronia());
     const aplicar = () => {
       const novo = { ativo: ligado.caixa.checked, nome: nome.value.trim() || 'Bênçãos', cicatrizes: cic.caixa.checked };
       if (novo.ativo === r.ativo && novo.nome === r.nome && novo.cicatrizes === r.cicatrizes) return;
