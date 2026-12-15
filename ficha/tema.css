@@ -481,3 +481,14 @@ body:has(#snackbar.visivel) .dialogo-fundo { padding-top: calc(62px + var(--seg-
 #pg-itens-magicos .linha-espaco { padding-left: 0; padding-right: 0; }
 #pg-itens-magicos .dica-cargas { padding: 0; }
 #pg-itens-magicos .linha-item .nome { flex: 1; min-width: 0; line-height: 1.25; }
+
+/* Modo roguelike: mesmo visual da caixa de Presságios */
+.caixa-roguelike { background: var(--sup); border: 1px solid var(--ouro); border-radius: 18px; padding: 12px 14px; margin: 0; color: var(--tx); }
+.caixa-roguelike .portento-tit small { color: var(--mu); }
+.caixa-roguelike .cicatriz-cab { border-top: 1px dashed #3a3a3a; }
+.chip-bencao { background: none; border: 1px solid var(--ouro); border-radius: 12px; color: var(--tx); }
+.chip-bencao span { color: var(--ouro); }
+.chip-bencao small { color: var(--mu); }
+.chip-bencao.esgotado { border-color: #3a3a3a; }
+.chip-bencao.cicatriz { background: none; border-color: var(--verm); }
+.chip-bencao.cicatriz span { color: #d98a8a; }

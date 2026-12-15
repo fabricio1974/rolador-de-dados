@@ -284,5 +284,25 @@ teste('magia em espaço maior soma dados; CA nova e efeitos', () => {
   assert.deepStrictEqual(R.descansoLongo(p).efeitos, { armaduraArcana: false, escudoArcano: false });
 });
 
+teste('modo roguelike: desligado por padrão, limpa dados e recarrega no descanso', () => {
+  const novo = R.limparPersonagem({ nome: 'X' });
+  assert.strictEqual(novo.roguelike.ativo, false);
+  assert.strictEqual(novo.roguelike.nome, 'Bênçãos');
+  const r = R.limparRoguelike({ ativo: true, nome: 'Têmperas', itens: [
+    { nome: 'Batida de Bigorna', max: 1, usados: 5, reset: 'curto', acao: 'livre' },
+    { nome: 'Badalo Interno', max: 1, usados: 1, reset: 'longo' },
+    { nome: 'Pés de Pedra', max: 0 }, null], marcas: [{ nome: 'Ombro rígido' }] });
+  assert.strictEqual(r.itens.length, 3);
+  assert.strictEqual(r.itens[0].usados, 1);   // não passa do máximo
+  assert.strictEqual(r.itens[2].reset, 'longo');
+  const curto = R.descansarRoguelike(r, false);
+  assert.deepStrictEqual(curto.itens.map(i => i.usados), [0, 1, 0]);
+  const longo = R.descansarRoguelike(r, true);
+  assert.deepStrictEqual(longo.itens.map(i => i.usados), [0, 0, 0]);
+  const lp = R.descansoLongo(R.limparPersonagem({ nome: 'Y', roguelike: r }));
+  assert.strictEqual(lp.roguelike.itens[1].usados, 0);
+  assert.strictEqual(lp.roguelike.marcas[0].nome, 'Ombro rígido');
+});
+
 console.log(`\n${passaram} passaram, ${falharam} falharam.`);
 if (falharam) process.exit(1);

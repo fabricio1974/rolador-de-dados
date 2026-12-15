@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '19';
+const VERSAO_FICHA = '20';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -1398,6 +1398,7 @@ function folhaDescanso() {
           // novo esconde a mensagem anterior, então os Desfazer de cada passo se perderiam).
           const antes = structuredClone(p);
           p.recursos = descansarRecursos(p.recursos, false);
+          p.roguelike = descansarRoguelike(p.roguelike, false);
           salvar(); desenhar();
           devolverEspacosDoPacto();                  // Bruxo: Magia de Pacto volta no descanso curto
           while (await dialogoDadosVida(true) === 'gastou') { /* gastou um dado: pode gastar outro */ }
@@ -1542,7 +1543,7 @@ $('menu').addEventListener('click', (ev) => {
   const acoes = {
     nivel: subirDeNivel, descanso: folhaDescanso, exportar: folhaExportar,
     importar: () => $('arquivo-importar').click(), restaurar: folhaRestaurar,
-    rolador: () => irParaApp('../index.html'), ajuda: folhaAjuda, sobre: folhaSobre,
+    rolador: () => irParaApp('../index.html'), ajuda: folhaAjuda, sobre: folhaSobre, config: folhaConfiguracoes,
     atualizar: () => procurarAtualizacao(true),
   };
   depoisDeVoltar = b ? acoes[b.dataset.menu] : null;

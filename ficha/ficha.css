@@ -980,3 +980,17 @@ body.com-rolagem .snackbar { bottom: calc(var(--altura-rolagem, 160px) + 20px + 
 .conta-magias .passou b { color: #ff8a80; }
 .estrela-magia { color: #8a5a00; }
 .magia.nao-preparada .estrela-magia { color: #ffd54f; }
+
+/* Modo roguelike (roguelike.js): bênçãos permanentes e cicatrizes, no topo de Ações */
+.caixa-roguelike { margin: 4px 22px 0; padding: 6px 10px 10px; border: 3px solid #a8662a; border-radius: 14px; background: #f6e3cf; color: #2a1d12; }
+.caixa-roguelike .portento-tit small { color: #6b4a2a; }
+.caixa-roguelike .cicatriz-cab { margin-top: 10px; border-top: 1px dashed #a8662a; padding-top: 6px; }
+.roguelike-lista { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.chip-bencao { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 0; padding: 6px 12px; border-radius: 12px;
+  border: 2px solid #a8662a; background: #fffaf3; color: #2a1d12; min-height: 44px; max-width: 100%; text-align: left; }
+.chip-bencao span { font-weight: 700; font-size: .98rem; }
+.chip-bencao small { font-size: .78rem; color: #6b4a2a; }
+.chip-bencao.esgotado { opacity: .55; border-style: dashed; }
+.chip-bencao.cicatriz { border-color: #8b2b2b; background: #fbeaea; }
+.pilula-acao.esgotado { opacity: .55; }
+.config-tit { margin: 0 0 8px; font-size: 1.1rem; }

@@ -290,7 +290,7 @@ function escalarDados(expr, vezes) {
 function descansoLongo(p) {
   const espacos = {};
   for (const [n, e] of Object.entries(p.espacos)) espacos[n] = { ...e, usados: 0 };
-  return { ...p, pv: p.pvMax, pvTemp: 0, classes: p.classes.map(c => ({ ...c, gastos: 0 })), espacos, recursos: descansarRecursos(p.recursos, true),
+  return { ...p, pv: p.pvMax, pvTemp: 0, classes: p.classes.map(c => ({ ...c, gastos: 0 })), espacos, recursos: descansarRecursos(p.recursos, true), roguelike: descansarRoguelike(p.roguelike, true),
     magias: (p.magias || []).map(m => (m.livreUsada ? { ...m, livreUsada: false } : m)),
     recuperacaoArcanaUsada: false, terceiroOlho: { ativo: '', usado: false }, concentracao: '', efeitos: { armaduraArcana: false, escudoArcano: false } };
 }
@@ -358,6 +358,34 @@ function limparCargas(c) {
 }
 const sintonizados = (p) => p.equipamentos.filter(i => i.sintonizado).length;
 
+// Modo roguelike (configurável por personagem): bênçãos permanentes ganhas na campanha
+// (Têmperas, Brasas...) e Cicatrizes. Desligado por padrão; nada muda nas fichas que não usam.
+function limparRoguelike(x) {
+  const r = x && typeof x === 'object' ? x : {};
+  return {
+    ativo: r.ativo === true,
+    nome: texto(r.nome, 24) || 'Bênçãos',
+    cicatrizes: r.cicatrizes !== false,
+    itens: Array.isArray(r.itens) ? r.itens.filter(i => i && typeof i === 'object').slice(0, 60).map((i) => {
+      const max = inteiro(i.max, 0, 0, 20);
+      return {
+        nome: texto(i.nome, 60) || 'Bênção',
+        descricao: texto(i.descricao, 3000),
+        origem: texto(i.origem, 60),
+        acao: ['acao', 'bonus', 'reacao', 'livre'].includes(i.acao) ? i.acao : '',
+        max,
+        usados: inteiro(i.usados, 0, 0, max),
+        reset: ['curto', 'longo', 'nunca'].includes(i.reset) ? i.reset : 'longo',
+      };
+    }) : [],
+    marcas: Array.isArray(r.marcas) ? r.marcas.filter(i => i && typeof i === 'object').slice(0, 30).map(i => ({
+      nome: texto(i.nome, 60) || 'Cicatriz', descricao: texto(i.descricao, 2000), origem: texto(i.origem, 60),
+    })) : [],
+  };
+}
+function descansarRoguelike(r, longo) {
+  return { ...r, itens: r.itens.map(i => (i.max && (i.reset === 'curto' || (longo && i.reset === 'longo')) ? { ...i, usados: 0 } : i)) };
+}
 function limparRecurso(r) {
   const max = inteiro(r.max, 1, 0, 99);
   return {
@@ -527,6 +555,7 @@ function limparPersonagem(x) {
       usado: !!(x.terceiroOlho && x.terceiroOlho.usado === true),
     },
     moedas, textos,
+    roguelike: limparRoguelike(x.roguelike),
     // Portento (Adivinho): os d20 rolados no descanso longo, cada um usado uma vez.
     portento: Array.isArray(x.portento) ? x.portento.filter(v => v && typeof v === 'object').slice(0, 3)
       .map(v => ({ valor: inteiro(v.valor, 10, 1, 20), usado: v.usado === true })) : [],
@@ -753,6 +782,7 @@ function lerImportacao(dados) {
 
 if (typeof module !== 'undefined') {
   module.exports = {
+    limparRoguelike, descansarRoguelike,
     ATRIBUTOS, NOME_ATRIBUTO, PERICIAS, COLUNAS_PERICIAS, NIVEIS_PERICIA, DADOS_DE_VIDA, MOEDAS, TEXTOS, TEXTOS_FINAIS, ORDINAIS,
     modificador, proficiencia, comSinal, modDe, profDe, salvaguarda, pericia, iniciativa, percepcaoPassiva,
     bonusAtaque, exprDano, ataqueMagia, cdMagia, exprMagia, TIPOS_ESPACOS, espacosPorTipo,

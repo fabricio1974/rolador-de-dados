@@ -133,6 +133,7 @@ function desenharAcoes() {
     pg.append(caixa);
   }
 
+  if (p.roguelike.ativo) pg.append(caixaRoguelike(secoes, pilula));
   const faixa = faixaEfeitos();
   if (faixa) pg.append(faixa);
   const mago = caixaDoMago();

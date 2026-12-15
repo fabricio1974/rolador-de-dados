@@ -8,6 +8,8 @@ e monstros com imagem e rolagens com nome, 10 temas de cores. Funciona offline.
 **Ficha de Personagem** (app irmão, na pasta `ficha/`): https://fabricio1974.github.io/rolador-de-dados/ficha/
 — também abre pelo menu ☰ do Rolador → Ficha de Personagem (no site e no APK).
 
+**Modo roguelike** (Ficha → menu ⋮ → Configurações, por personagem): bênçãos permanentes de campanha com nome à escolha (Têmperas, Brasas...), cada uma com usos e recarga (descanso curto, longo ou nunca), e Cicatrizes. Aparecem no topo da página Ações; as que gastam Ação, Ação Bônus ou Reação entram também nessas listas. Os descansos recarregam e o Exportar leva tudo junto.
+
 ## Notação
 
 | Expressão | Significado |
