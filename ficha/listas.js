@@ -74,7 +74,8 @@ function magiaParaFicha(m) {
 }
 
 function escolherMagia(nivel = null) {
-  const minhas = new Set(p.classes.map(c => c.id).filter(id => { const d = classeDoSRD(id); return d && d.conjuracao; }));
+  // Listas das minhas classes; Cavaleiro Arcano (subclasse do Guerreiro) usa a lista do Mago.
+  const minhas = new Set(p.classes.map(c => { const d = classeDoSRD(c.id); if (d && d.conjuracao) return c.id; const sc = conjuracaoDe(c, d); return sc ? (sc.lista || c.id) : null; }).filter(Boolean));
   let soMinhas = minhas.size > 0, nivelFiltro = nivel;
   abrirFolha('Adicionar magia', (corpo) => {
     const filtros = el('div', 'filtros');

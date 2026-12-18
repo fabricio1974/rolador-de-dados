@@ -239,16 +239,29 @@ const ESPACOS_COMPLETO = [
 // conjurador (Paladino, Patrulheiro) conta metade arredondada para cima. Bruxo (Magia de
 // Pacto) é à parte e soma os espaços dele no nível do pacto.
 // Devolve { 1: max, 2: max, ... } ou null se nenhuma classe conjura.
+// Conjuração de uma classe da ficha: a da classe (Mago, Clérigo...) ou a da subclasse
+// (Cavaleiro Arcano: um terço, lista do Mago). null = não conjura.
+const simplesSub = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function conjuracaoDe(c, d) {
+  if (!d) return null;
+  if (d.conjuracao) return d.conjuracao;
+  const n = simplesSub(c.subclasse);
+  if (!n) return null;
+  const s = (d.subclasses || []).find(x => x && (simplesSub(x.nome) === n || simplesSub(x.en) === n));
+  return (s && s.conjuracao) || null;
+}
 function espacosDasClasses(classes, dados) {
   let nivelConj = 0, conjura = false;
   const pacto = {};
   for (const c of classes) {
     const d = dados && dados.classes.find(x => x.id === c.id);
-    const conj = d && d.conjuracao;
+    const conj = conjuracaoDe(c, d);
     if (!conj) continue;
     conjura = true;
     if (conj.tipo === 'completa') nivelConj += c.nivel;
     else if (conj.tipo === 'meia') nivelConj += Math.ceil(c.nivel / 2);
+    // Um terço (Cavaleiro Arcano): sozinho, arredonda para cima (tabela da subclasse); multiclasse, para baixo.
+    else if (conj.tipo === 'terco') nivelConj += classes.length === 1 ? Math.ceil(c.nivel / 3) : Math.floor(c.nivel / 3);
     else if (conj.tipo === 'pacto' && conj.espacosPacto) {
       const i = Math.min(20, c.nivel) - 1;
       const n = conj.nivelPacto[i];
@@ -787,7 +800,7 @@ if (typeof module !== 'undefined') {
     modificador, proficiencia, comSinal, modDe, profDe, salvaguarda, pericia, iniciativa, percepcaoPassiva,
     bonusAtaque, exprDano, ataqueMagia, cdMagia, exprMagia, TIPOS_ESPACOS, espacosPorTipo,
     TIPOS_ARMADURA, maxDestreza, classeArmaduraDe, TIPOS_DESLOCAMENTO, deslocamentoDe, metros, lerMetros,
-    restanteRecurso, textoRecurso, descansarRecursos, limparRecurso, CATEGORIAS_ITEM, MAX_SINTONIZADOS, limparItem, sintonizados,
+    conjuracaoDe, restanteRecurso, textoRecurso, descansarRecursos, limparRecurso, CATEGORIAS_ITEM, MAX_SINTONIZADOS, limparItem, sintonizados,
     nivelTotal, textoDadosDeVida, classeENivelDe, acharClasse, ESPACOS_COMPLETO, escalarEspaco, espacosDasClasses, aplicarEspacos,
     ganhaAumento, aplicarAumento, escalaTruque, escalarDados, sofrerDano, curar, dadosDeVidaRestantes, descansoLongo,
     mediaDadoVida, ganhoDeNivel, novoPersonagem, limparPersonagem, limparAtaque, limparMagia, exemploPandora, pocoesPandora, itensPandora, DESCRICOES_POCOES, CATALOGO_POCOES, pocaoDoCatalogo, textoPocao, ehBebida, AMPOLAS_GARRAFAO, AMPOLAS_FRASCO, GARRAFOES, NOTAS_ITENS_PANDORA, RECURSO_BRACELETE, CARGAS_BRACELETE, MAGIAS_BRACELETE, limparCargas, lerImportacao,

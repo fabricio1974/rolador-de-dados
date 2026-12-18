@@ -413,10 +413,10 @@ function caracteristicasDoNivel(dados, nivel, subclasse) {
 function contagemMagias() {
   let truques = 0, preparadas = 0;
   for (const c of p.classes) {
-    const d = classeDoSRD(c.id);
-    if (!d || !d.conjuracao) continue;
-    truques += d.conjuracao.truques[c.nivel - 1] || 0;
-    preparadas += d.conjuracao.preparadas[c.nivel - 1] || 0;
+    const conj = conjuracaoDe(c, classeDoSRD(c.id));
+    if (!conj) continue;
+    truques += (conj.truques || [])[c.nivel - 1] || 0;
+    preparadas += (conj.preparadas || [])[c.nivel - 1] || 0;
   }
   return { truques, preparadas };
 }
@@ -424,12 +424,14 @@ function contagemMagias() {
 // Espaços de magia, atributo e nível de conjurador seguem as classes do SRD (ou o tipo
 // escolhido no diálogo de conjuração; "Manual" não mexe nos espaços).
 function atualizarConjuracao() {
-  const conjuradoras = p.classes.filter(c => { const d = classeDoSRD(c.id); return d && d.conjuracao; });
+  const conjDe = (c) => conjuracaoDe(c, classeDoSRD(c.id));
+  const conjuradoras = p.classes.filter(c => conjDe(c));
   if (conjuradoras.length) {
     // Nível de conjurador: Bruxo (Magia de Pacto) só conta se for a única classe que conjura.
-    const semPacto = conjuradoras.filter(c => classeDoSRD(c.id).conjuracao.tipo !== 'pacto');
-    p.conjuracao.nivel = (semPacto.length ? semPacto : conjuradoras).reduce((s, c) => s + c.nivel, 0);
-    if (!p.magias.length) p.conjuracao.atributo = classeDoSRD(conjuradoras[0].id).conjuracao.atributo;
+    // Cavaleiro Arcano (um terço) conta um terço do nível.
+    const semPacto = conjuradoras.filter(c => conjDe(c).tipo !== 'pacto');
+    p.conjuracao.nivel = (semPacto.length ? semPacto : conjuradoras).reduce((s, c) => s + (conjDe(c).tipo === 'terco' ? Math.ceil(c.nivel / 3) : c.nivel), 0);
+    if (!p.magias.length) p.conjuracao.atributo = conjDe(conjuradoras[0]).atributo;
   }
   const novos = espacosPorTipo(p, D5);
   if (novos) p.espacos = aplicarEspacos(p.espacos, novos);

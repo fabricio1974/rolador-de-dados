@@ -16,5 +16,206 @@
           "descricao": "Role três d20 nos Presságios em vez de dois." }
       ]
     }
+  ],
+  "guerreiro": [
+    {
+      "id": "mestre-de-batalha",
+      "nome": "Mestre de Batalha",
+      "en": "Battle Master",
+      "fonte": "Livro do Jogador 2024 (resumo)",
+      "caracteristicas": [
+        {
+          "nivel": 3,
+          "nome": "Superioridade em Combate",
+          "acao": "",
+          "descricao": "Você aprende manobras, movidas por Dados de Superioridade.\n\nDados de Superioridade: 4 dados, que são d8 (5 no nível 7, 6 no nível 15). Um dado gasto só volta quando você termina um Descanso Curto ou Longo (voltam todos).\n\nSalvaguarda das manobras: CD = 8 + mod. de Força ou Destreza (você escolhe) + Proficiência.\n\nManobras (escolha 3 no nível 3; +2 nos níveis 7, 10 e 15; ao aprender novas, pode trocar uma). Só uma manobra por ataque. \"Dado\" = Dado de Superioridade gasto.\n• Ataque Ameaçador: ao acertar, some o dado ao dano; o alvo faz salvaguarda de Sabedoria ou fica Amedrontado até o fim do seu próximo turno.\n• Ataque com Finta: Ação Bônus, um alvo a até 1,5 m: Vantagem no seu próximo ataque contra ele neste turno; se acertar, some o dado ao dano.\n• Ataque de Precisão: ao errar um ataque, role o dado e some à jogada de ataque (pode virar acerto).\n• Ataque de Manobra: ao acertar, some o dado ao dano; um aliado que veja ou ouça você usa a Reação para andar até metade do Deslocamento sem provocar Ataque de Oportunidade do alvo.\n• Ataque Desarmante: ao acertar, some o dado ao dano; o alvo faz salvaguarda de Força ou larga um objeto que esteja segurando (você escolhe).\n• Ataque Distrativo: ao acertar, some o dado ao dano; o próximo ataque de outra criatura contra o alvo, antes do seu próximo turno, tem Vantagem.\n• Ataque Empurrão: ao acertar com arma ou Ataque Desarmado, some o dado ao dano; alvo Grande ou menor faz salvaguarda de Força ou é empurrado até 4,5 m para longe.\n• Ataque Provocante: ao acertar, some o dado ao dano; o alvo faz salvaguarda de Sabedoria ou tem Desvantagem para atacar outros que não você até o fim do seu próximo turno.\n• Ataque Investida: Ação Bônus para Disparada; se andar ao menos 1,5 m em linha reta logo antes de acertar um ataque corpo a corpo neste turno, some o dado ao dano.\n• Ataque Rasteira: ao acertar com arma ou Ataque Desarmado, some o dado ao dano; alvo Grande ou menor faz salvaguarda de Força ou fica Caído.\n• Ataque Varredura: ao acertar corpo a corpo, escolha outra criatura a até 1,5 m do alvo e ao seu alcance; se o ataque também a acertaria, ela sofre dano igual ao dado (mesmo tipo).\n• Contra-ataque (Riposte): quando uma criatura erra você com ataque corpo a corpo, use a Reação para atacá-la corpo a corpo; se acertar, some o dado ao dano.\n• Aparar: quando sofrer dano de um ataque corpo a corpo, use a Reação: reduza o dano em dado + mod. de Força ou Destreza.\n• Ataque de Comandante: na ação Atacar, troque um ataque por ordenar a um aliado que veja ou ouça você: ele usa a Reação para um ataque e soma o dado ao dano se acertar.\n• Encorajar: Ação Bônus, um aliado a até 9 m que veja ou ouça você ganha PV temporários = dado + metade do seu nível de Guerreiro.\n• Passo Evasivo: Ação Bônus para Desengajar; some o dado à sua CA até o início do seu próximo turno.\n• Trocar de Lugar: no seu turno, a até 1,5 m de uma criatura voluntária, gaste 1,5 m de movimento e troquem de lugar (sem Ataque de Oportunidade); você ou ela soma o dado à CA até o início do seu próximo turno.\n• Emboscada: some o dado a um teste de Destreza (Furtividade) ou à Iniciativa (se não estiver Incapacitado).\n• Presença de Comando: some o dado a um teste de Carisma (Intimidação, Atuação ou Persuasão).\n• Avaliação Tática: some o dado a um teste de Inteligência (História ou Investigação) ou de Sabedoria (Intuição)."
+        },
+        {
+          "nivel": 3,
+          "nome": "Estudante da Guerra",
+          "acao": "",
+          "descricao": "Você ganha proficiência com um tipo de Ferramentas de Artesão à sua escolha e em uma perícia à sua escolha da lista de perícias do Guerreiro no nível 1."
+        },
+        {
+          "nivel": 7,
+          "nome": "Conheça seu Inimigo",
+          "acao": "bonus",
+          "descricao": "Como Ação Bônus, escolha uma criatura que você veja a até 9 m: você descobre se ela tem Imunidades, Resistências ou Vulnerabilidades, e quais são.\n\nUma vez por Descanso Longo; você também pode recuperar o uso gastando um Dado de Superioridade (sem ação)."
+        },
+        {
+          "nivel": 10,
+          "nome": "Superioridade em Combate Aprimorada",
+          "acao": "",
+          "descricao": "Seus Dados de Superioridade passam a ser d10."
+        },
+        {
+          "nivel": 15,
+          "nome": "Implacável",
+          "acao": "",
+          "descricao": "Uma vez por turno, ao usar uma manobra, você pode rolar 1d8 e usar esse número em vez de gastar um Dado de Superioridade."
+        },
+        {
+          "nivel": 18,
+          "nome": "Superioridade em Combate Suprema",
+          "acao": "",
+          "descricao": "Seus Dados de Superioridade passam a ser d12."
+        }
+      ]
+    },
+    {
+      "id": "cavaleiro-arcano",
+      "nome": "Cavaleiro Arcano",
+      "en": "Eldritch Knight",
+      "fonte": "Livro do Jogador 2024 (resumo)",
+      "conjuracao": {
+        "tipo": "terco",
+        "atributo": "int",
+        "lista": "mago",
+        "truques": [
+          0,
+          0,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          2,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3,
+          3
+        ],
+        "preparadas": [
+          0,
+          0,
+          3,
+          4,
+          4,
+          4,
+          5,
+          6,
+          6,
+          7,
+          8,
+          8,
+          9,
+          10,
+          10,
+          11,
+          11,
+          11,
+          12,
+          13
+        ]
+      },
+      "caracteristicas": [
+        {
+          "nivel": 3,
+          "nome": "Conjuração (Cavaleiro Arcano)",
+          "acao": "",
+          "descricao": "Você conjura magias da lista do Mago, usando Inteligência (CD = 8 + mod. de Int + Proficiência; ataque mágico = mod. de Int + Proficiência). Pode usar um Foco Arcano.\n\nTruques: 2 da lista do Mago (sugestão: Raio de Gelo e Toque Chocante); 3 a partir do nível 10. Ao ganhar um nível de Guerreiro, pode trocar um truque.\n\nMagias preparadas (nível 1+): comece com 3 de 1º nível (sugestão: Mãos Flamejantes, Salto e Escudo Arcano). O número cresce com o nível (tabela abaixo), sempre de níveis para os quais você tem espaço. Ao ganhar um nível de Guerreiro, pode trocar uma.\n\nEspaços: voltam no Descanso Longo. O app calcula sozinho (um terço do nível).\n\nNível · Truques · Preparadas · Espaços (1º/2º/3º/4º)\n3 · 2 · 3 · 2\n4 · 2 · 4 · 3\n7 · 2 · 5 · 4/2\n8 · 2 · 6 · 4/2\n10 · 3 · 7 · 4/3\n11 · 3 · 8 · 4/3\n13 · 3 · 9 · 4/3/2\n14 · 3 · 10 · 4/3/2\n16 · 3 · 11 · 4/3/3\n19 · 3 · 12 · 4/3/3/1\n20 · 3 · 13 · 4/3/3/1"
+        },
+        {
+          "nivel": 3,
+          "nome": "Vínculo de Guerra",
+          "acao": "bonus",
+          "descricao": "Um ritual de 1 hora (pode ser durante um Descanso Curto) cria um vínculo entre você e uma arma ao seu alcance. Falha se outro Guerreiro já estiver vinculado a ela ou se for um item mágico sintonizado com outra pessoa.\n\nVocê não pode ser desarmado de uma arma vinculada, a menos que esteja Incapacitado. Se ela estiver no mesmo plano, você a invoca para a sua mão como Ação Bônus (teletransporte).\n\nAté duas armas vinculadas (só uma invocada por Ação Bônus); vincular uma terceira desfaz um dos vínculos."
+        },
+        {
+          "nivel": 7,
+          "nome": "Magia de Guerra",
+          "acao": "",
+          "descricao": "Na ação Atacar, você pode trocar um dos ataques por um truque de Mago com tempo de conjuração de uma Ação."
+        },
+        {
+          "nivel": 10,
+          "nome": "Golpe Arcano",
+          "acao": "",
+          "descricao": "Ao acertar uma criatura com um ataque com arma, ela tem Desvantagem na próxima salvaguarda que fizer contra uma magia sua antes do fim do seu próximo turno."
+        },
+        {
+          "nivel": 15,
+          "nome": "Investida Arcana",
+          "acao": "",
+          "descricao": "Ao usar o Surto de Ação, você pode se teletransportar até 9 m para um espaço desocupado que veja, antes ou depois da ação extra."
+        },
+        {
+          "nivel": 18,
+          "nome": "Magia de Guerra Aprimorada",
+          "acao": "",
+          "descricao": "Na ação Atacar, você pode trocar dois dos ataques por uma magia de Mago de 1º ou 2º nível com tempo de conjuração de uma Ação."
+        }
+      ]
+    },
+    {
+      "id": "guerreiro-psiquico",
+      "nome": "Guerreiro Psiônico",
+      "en": "Psi Warrior",
+      "fonte": "Livro do Jogador 2024 (resumo)",
+      "caracteristicas": [
+        {
+          "nivel": 3,
+          "nome": "Poder Psiônico",
+          "acao": "",
+          "descricao": "Você tem Dados de Energia Psiônica, usados só pelos poderes desta subclasse:\n\nNível · Dado · Quantidade\n3 · d6 · 4\n5 · d8 · 6\n9 · d8 · 8\n11 · d10 · 8\n13 · d10 · 10\n17 · d12 · 12\n\nVolta 1 dado gasto no Descanso Curto e todos no Descanso Longo. Sem dados sobrando, não dá para usar um poder que gaste dado.\n\nPoderes: Campo Protetor, Golpe Psiônico e Movimento Telecinético."
+        },
+        {
+          "nivel": 3,
+          "nome": "Campo Protetor",
+          "acao": "reacao",
+          "descricao": "Quando você ou uma criatura que você veja a até 9 m sofrer dano, use a Reação e gaste 1 Dado de Energia Psiônica: role e reduza o dano em resultado + mod. de Inteligência (mínimo 1)."
+        },
+        {
+          "nivel": 3,
+          "nome": "Golpe Psiônico",
+          "acao": "",
+          "descricao": "Uma vez em cada um dos seus turnos, logo depois de acertar e causar dano com uma arma a um alvo a até 9 m, gaste 1 Dado de Energia Psiônica: o alvo sofre dano de Energia igual ao resultado + mod. de Inteligência."
+        },
+        {
+          "nivel": 3,
+          "nome": "Movimento Telecinético",
+          "acao": "acao",
+          "descricao": "Ação Usar Magia: escolha um objeto solto Grande ou menor, ou uma criatura voluntária (não você), que você veja a até 9 m, e leve-o até 9 m para um espaço desocupado que veja. Se for um objeto Miúdo, pode trazê-lo para a sua mão ou tirá-lo dela.\n\nUma vez por Descanso Curto ou Longo; gastar 1 Dado de Energia Psiônica (sem ação) recupera o uso."
+        },
+        {
+          "nivel": 7,
+          "nome": "Salto Psiônico",
+          "acao": "bonus",
+          "descricao": "Como Ação Bônus, você ganha Deslocamento de Voo igual ao dobro do seu Deslocamento até o fim do turno.\n\nUma vez por Descanso Curto ou Longo; gastar 1 Dado de Energia Psiônica (sem ação) recupera o uso."
+        },
+        {
+          "nivel": 7,
+          "nome": "Impulso Telecinético",
+          "acao": "",
+          "descricao": "Ao causar dano com o Golpe Psiônico, você pode forçar o alvo a fazer salvaguarda de Força (CD 8 + mod. de Inteligência + Proficiência). Se falhar, ele fica Caído ou é levado até 3 m na horizontal (você escolhe)."
+        },
+        {
+          "nivel": 10,
+          "nome": "Mente Protegida",
+          "acao": "",
+          "descricao": "Você tem Resistência a dano Psíquico. Se começar o turno Enfeitiçado ou Amedrontado, pode gastar 1 Dado de Energia Psiônica (sem ação) e encerrar todos os efeitos que causam essas condições em você."
+        },
+        {
+          "nivel": 15,
+          "nome": "Baluarte de Força",
+          "acao": "bonus",
+          "descricao": "Como Ação Bônus, escolha criaturas (você inclusive) a até 9 m, até um número igual ao seu mod. de Inteligência (mínimo 1). Elas têm Cobertura por 1 minuto ou até você ficar Incapacitado.\n\nUma vez por Descanso Longo; gastar 1 Dado de Energia Psiônica (sem ação) recupera o uso."
+        },
+        {
+          "nivel": 18,
+          "nome": "Mestre Telecinético",
+          "acao": "",
+          "descricao": "Você sempre tem a magia Telecinesia preparada e pode conjurá-la sem espaço nem componentes, usando Inteligência. Em cada turno em que mantiver a Concentração nela (inclusive o turno em que a conjura), pode fazer um ataque com arma como Ação Bônus.\n\nUma vez por Descanso Longo; gastar 1 Dado de Energia Psiônica (sem ação) recupera o uso."
+        }
+      ]
+    }
   ]
 }

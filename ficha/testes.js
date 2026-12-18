@@ -119,6 +119,12 @@ teste('espaços de magia por classe (completo, meio, pacto e multiclasse)', () =
   assert.deepStrictEqual(R.espacosDasClasses([{ id: 'mago', nivel: 3 }, { id: 'paladino', nivel: 3 }], dados), { 1: 4, 2: 3, 3: 2 });  // conjurador 3 + 2 = 5
   assert.deepStrictEqual(R.espacosDasClasses([{ id: 'bruxo', nivel: 5 }], dados), { 3: 2 });
   assert.strictEqual(R.espacosDasClasses([{ id: 'guerreiro', nivel: 5 }], dados), null);
+  // Cavaleiro Arcano (subclasse do Guerreiro): um terço, pela tabela da subclasse
+  const D5 = require('./dados5e.js');
+  const ca = (n) => R.espacosDasClasses([{ id: 'guerreiro', nivel: n, subclasse: 'Cavaleiro Arcano' }], D5);
+  assert.deepStrictEqual([ca(3), ca(4), ca(7), ca(13), ca(19)], [{ 1: 2 }, { 1: 3 }, { 1: 4, 2: 2 }, { 1: 4, 2: 3, 3: 2 }, { 1: 4, 2: 3, 3: 3, 4: 1 }]);
+  assert.strictEqual(R.espacosDasClasses([{ id: 'guerreiro', nivel: 5, subclasse: 'Campeão' }], D5), null);
+  assert.deepStrictEqual(D5.classes.find(c => c.id === 'guerreiro').subclasses.map(s => s.nome), ['Campeão', 'Mestre de Batalha', 'Cavaleiro Arcano', 'Guerreiro Psiônico']);
   assert.deepStrictEqual(R.aplicarEspacos({ 1: { max: 3, usados: 3 } }, { 1: 4, 2: 2 }), { 1: { max: 4, usados: 3 }, 2: { max: 2, usados: 0 } });
 });
 
