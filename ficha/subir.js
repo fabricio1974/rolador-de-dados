@@ -237,6 +237,7 @@ async function subirUmNivel() {
     if (!dados) corpo.append(el('p', 'dialogo-dica', 'Classe fora do SRD: escreva as características novas em Detalhes.'));
   }, [{ texto: 'Continuar', valor: true }]);
   await escolherEstiloSeGanhou(novas, c.id);
+  await escolherManobrasSeGanhou(c, nivelClasse);
   await escolherMagiasDoNivel(c.id, nivelClasse);   // truques, grimório, Sábio da Adivinhação, Erudito...
   if (aumento && aumento.talento) await aoGanharTalento(aumento.talento, aumento.talentoAtributo);
   magiasDaEspecie();                                  // Drow, Alto Elfo, Tiferino... ganham magias nos níveis 3 e 5
@@ -300,7 +301,7 @@ async function voltarNivelSemFoto() {
     ' Aumento de atributo e magias aprendidas nesse nível você desfaz à mão.',
     { min: 0, max: p.pvMax - 1, valor: Math.max(0, Math.min(media, p.pvMax - 1)), ok: 'Voltar' });
   if (perde === null || perde === undefined) return null;
-  const desejadosAntes = contadoresDasClasses(p.classes, D5).map(k => simplesSub(k.nome));
+  const desejadosAntes = contadoresDe(p, D5).map(k => simplesSub(k.nome));
   if (nivelC > 1) c.nivel = nivelC - 1;
   else p.classes.splice(i, 1);
   c.gastos = Math.min(c.gastos, c.nivel);
@@ -309,7 +310,7 @@ async function voltarNivelSemFoto() {
   p.pvMax = Math.max(1, p.pvMax - Number(perde));
   p.pv = Math.max(0, Math.min(p.pvMax, p.pv - Number(perde)));
   // Contadores que eram desta classe e somem no nível de baixo (Indomável no 9 → 8...).
-  const desejados = contadoresDasClasses(p.classes, D5);
+  const desejados = contadoresDe(p, D5);
   const ficam = new Set(desejados.map(k => simplesSub(k.nome)));
   p.recursos = p.recursos.filter(r => !desejadosAntes.includes(simplesSub(r.nome)) || ficam.has(simplesSub(r.nome)));
   for (const k of desejados) {
@@ -530,7 +531,7 @@ function atualizarConjuracao() {
   const novos = espacosPorTipo(p, D5);
   if (novos) p.espacos = aplicarEspacos(p.espacos, novos);
   // Contadores da classe e da subclasse (Surto de Ação, Dados de Superioridade...).
-  p.recursos = sincronizarContadores(p.recursos, contadoresDasClasses(p.classes, D5));
+  p.recursos = sincronizarContadores(p.recursos, contadoresDe(p, D5));
 }
 
 // ---------- Classes (editar à mão) ----------

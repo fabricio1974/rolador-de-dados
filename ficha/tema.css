@@ -510,3 +510,8 @@ body:has(#snackbar.visivel) .dialogo-fundo { padding-top: calc(62px + var(--seg-
 .escolha-opcao:active { border-color: var(--ouro); }
 .config-sync { margin-top: 18px; padding-top: 12px; border-top: 1px dashed #3a3a3a; }
 .sync-codigo b { font-family: ui-monospace, monospace; font-size: 1.15rem; letter-spacing: .08em; color: var(--ouro); user-select: all; }
+
+/* Manobras do Mestre de Batalha (acoes.js) */
+.manobra-fonte { margin: 12px 0 2px; font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ouro); }
+.dialogo-dica.manobra-desc { text-align: left; margin: -4px 0 8px 32px; font-size: .84rem; }
+.manobras-passou { color: #d98a8a; }

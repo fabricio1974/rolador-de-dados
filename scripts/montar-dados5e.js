@@ -39,6 +39,8 @@ for (const c of dados.classes) {
   if (contadores.classes[c.id]) c.contadores = contadores.classes[c.id];
   for (const s of c.subclasses) if (s && contadores.subclasses[s.nome]) s.contadores = contadores.subclasses[s.nome];
 }
+// Manobras do Mestre de Batalha (Livro do Jogador 2024 e outros livros), para escolher na ficha.
+dados.manobras = ler('manobras.json');
 // O SRD tira os nomes próprios das magias; o Livro do Jogador usa ("Melf's Acid Arrow" = "Acid Arrow").
 // O nome original vai em "en2" para a busca achar pelos dois.
 const NOMES_PROPRIOS = { 'Arcane Hand': "Bigby's Hand", 'Instant Summons': "Drawmij's Instant Summons", 'Black Tentacles': "Evard's Black Tentacles",

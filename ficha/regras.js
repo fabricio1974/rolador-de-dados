@@ -269,6 +269,18 @@ function contadoresDasClasses(classes, dados) {
   }
   return lista;
 }
+// Contadores da espécie (Aasimar): pelos traços que a ficha tem.
+function contadoresDaEspecie(x) {
+  const tem = (n) => (x.caracteristicas || []).some(c => c.nome === n);
+  const lista = [];
+  if (tem('Mãos Curativas')) lista.push({ nome: 'Mãos Curativas', texto: 'Mãos Curativas', max: 1, dado: 0, reset: 'longo', recCurto: 0 });
+  if (tem('Revelação Celestial') && x.nivel >= 3) lista.push({ nome: 'Revelação Celestial', texto: 'Revelação Celestial', max: 1, dado: 0, reset: 'longo', recCurto: 0 });
+  return lista;
+}
+// Todos os contadores automáticos da ficha: classes, subclasses e espécie.
+const contadoresDe = (x, dados) => [...contadoresDasClasses(x.classes, dados), ...contadoresDaEspecie(x)];
+// Manobras do Mestre de Batalha conhecidas no nível de Guerreiro (3 no 3º; +2 no 7, 10 e 15).
+const qtdManobras = (nivel) => (nivel >= 15 ? 9 : nivel >= 10 ? 7 : nivel >= 7 ? 5 : nivel >= 3 ? 3 : 0);
 // Cria os contadores que faltam e atualiza o máximo e o dado dos que já existem (pelo nome).
 // Os gastos continuam (sem passar do novo máximo); nada é apagado.
 function sincronizarContadores(recursos, desejados) {
@@ -873,7 +885,7 @@ if (typeof module !== 'undefined') {
     modificador, proficiencia, comSinal, modDe, profDe, salvaguarda, pericia, iniciativa, percepcaoPassiva,
     bonusAtaque, exprDano, ataqueMagia, cdMagia, exprMagia, TIPOS_ESPACOS, espacosPorTipo,
     TIPOS_ARMADURA, maxDestreza, classeArmaduraDe, TIPOS_DESLOCAMENTO, deslocamentoDe, metros, lerMetros,
-    fotoDoNivel, guardarFoto, fotoAnterior, voltarParaFoto, conjuracaoDe, subclasseDe, contadoresDasClasses, sincronizarContadores, restanteRecurso, textoRecurso, descansarRecursos, limparRecurso, CATEGORIAS_ITEM, MAX_SINTONIZADOS, limparItem, sintonizados,
+    fotoDoNivel, guardarFoto, fotoAnterior, voltarParaFoto, conjuracaoDe, subclasseDe, contadoresDasClasses, contadoresDaEspecie, contadoresDe, qtdManobras, sincronizarContadores, restanteRecurso, textoRecurso, descansarRecursos, limparRecurso, CATEGORIAS_ITEM, MAX_SINTONIZADOS, limparItem, sintonizados,
     nivelTotal, textoDadosDeVida, classeENivelDe, acharClasse, ESPACOS_COMPLETO, escalarEspaco, espacosDasClasses, aplicarEspacos,
     ganhaAumento, aplicarAumento, escalaTruque, escalarDados, sofrerDano, curar, dadosDeVidaRestantes, descansoLongo,
     mediaDadoVida, ganhoDeNivel, novoPersonagem, limparPersonagem, limparAtaque, limparMagia, exemploPandora, pocoesPandora, itensPandora, DESCRICOES_POCOES, CATALOGO_POCOES, pocaoDoCatalogo, textoPocao, ehBebida, AMPOLAS_GARRAFAO, AMPOLAS_FRASCO, GARRAFOES, NOTAS_ITENS_PANDORA, RECURSO_BRACELETE, CARGAS_BRACELETE, MAGIAS_BRACELETE, limparCargas, lerImportacao,

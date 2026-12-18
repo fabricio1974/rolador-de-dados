@@ -347,5 +347,18 @@ teste('voltar ao nível anterior: foto guardada ao subir', () => {
   assert.strictEqual(R.fotoAnterior(z), null);
 });
 
+teste('Aasimar: contadores da espécie; quantidade de manobras', () => {
+  const x = R.limparPersonagem({ nome: 'A', classes: [{ id: 'guerreiro', nome: 'Guerreiro', nivel: 2, dadoVida: 10 }],
+    caracteristicas: [{ nome: 'Mãos Curativas', origem: 'Espécie: Aasimar' }, { nome: 'Revelação Celestial', origem: 'Espécie: Aasimar' }] });
+  assert.deepStrictEqual(R.contadoresDaEspecie(x).map(k => k.nome), ['Mãos Curativas']);
+  x.nivel = 3;
+  assert.deepStrictEqual(R.contadoresDaEspecie(x).map(k => k.nome), ['Mãos Curativas', 'Revelação Celestial']);
+  assert.deepStrictEqual([2, 3, 6, 7, 10, 14, 15, 20].map(R.qtdManobras), [0, 3, 3, 5, 7, 7, 9, 9]);
+  const D = require('./dados5e.js');
+  assert.strictEqual(D.manobras.length, 28);
+  const a = D.especies.find(e => e.id === 'aasimar').tracos.map(t => t.nome);
+  for (const n of ['Asas Celestiais', 'Radiância Interior', 'Manto Necrótico']) assert.ok(a.includes(n), n);
+});
+
 console.log(`\n${passaram} passaram, ${falharam} falharam.`);
 if (falharam) process.exit(1);

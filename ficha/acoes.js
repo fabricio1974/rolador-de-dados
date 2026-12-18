@@ -35,6 +35,8 @@ function tempoDaMagia(m) {
 }
 // Tipo de ação de uma característica: o que a lista diz (subclasses extras) ou o texto dela.
 function acaoDaCaracteristica(c) {
+  if (c.origem === 'Manobra') { const m = manobraDe(c.nome); return m ? m.acao : ''; }
+  if (c.nome === 'Revelação Celestial') return '';  // as formas (Asas Celestiais...) aparecem uma a uma
   for (const cl of D5.classes) for (const s of (cl.subclasses || [])) {
     if (s.nome === c.nome) return '';               // o resumo da subclasse não é uma ação
     const x = s.caracteristicas.find(f => f.nome === c.nome && f.acao !== undefined);
@@ -134,6 +136,8 @@ function desenharAcoes() {
   }
 
   if (p.roguelike.ativo) pg.append(caixaRoguelike(secoes, pilula));
+  const manobras = caixaManobras();
+  if (manobras) pg.append(manobras);
   const faixa = faixaEfeitos();
   if (faixa) pg.append(faixa);
   const mago = caixaDoMago();
@@ -203,4 +207,78 @@ async function beberPocao(i) {
   salvar();
   desenhar();
   avisar(msg, 'Desfazer', () => { const k = personagens.indexOf(p); personagens[k] = antes; p = antes; salvar(); desenhar(true); });
+}
+
+// ---------- Manobras do Mestre de Batalha ----------
+// As escolhidas ficam em Características (origem "Manobra"); as de Ação Bônus e Reação
+// também entram nessas listas.
+const manobraDe = (nome) => (D5.manobras || []).find(m => m.nome === nome) || null;
+const temManobras = () => p.caracteristicas.some(c => c.nome === 'Superioridade em Combate' || c.origem === 'Manobra');
+const nivelMestreBatalha = () => p.classes.filter(c => c.id === 'guerreiro' && /mestre de batalha|battle ?master/i.test(c.subclasse)).reduce((s, c) => s + c.nivel, 0);
+const ROTULO_ACAO = { bonus: 'Ação Bônus', reacao: 'Reação', '': 'junto do ataque ou teste' };
+
+function caixaManobras() {
+  if (!temManobras()) return null;
+  const escolhidas = p.caracteristicas.map((c, i) => [c, i]).filter(([c]) => c.origem === 'Manobra');
+  const qtd = qtdManobras(nivelMestreBatalha());
+  const cd = 8 + Math.max(modDe(p, 'for'), modDe(p, 'des')) + profDe(p);
+  const caixa = el('div', 'caixa-roguelike caixa-manobras');
+  const cab = el('div', 'portento-cab');
+  const tit = el('span', 'portento-tit');
+  tit.append(el('b', '', 'Manobras'), el('small', '', `${escolhidas.length}${qtd ? ' de ' + qtd : ''} · CD ${cd} · gastam um Dado de Superioridade`));
+  const bt = el('button', 'cab-botao', 'Escolher');
+  bt.type = 'button';
+  bt.addEventListener('click', () => escolherManobras());
+  cab.append(tit, bt);
+  const lista = el('div', 'roguelike-lista');
+  if (!escolhidas.length) lista.append(el('span', 'portento-vazio', 'Nenhuma ainda. Toque em Escolher.'));
+  for (const [c, i] of escolhidas) {
+    const m = manobraDe(c.nome);
+    lista.append(botao('chip-bencao', [el('span', 'encaixar', c.nome), el('small', '', ROTULO_ACAO[m ? m.acao : ''])], () => verCaracteristica(i), () => verCaracteristica(i)));
+  }
+  caixa.append(cab, lista);
+  return caixa;
+}
+
+// Lista para marcar as manobras conhecidas (no nível 3, 7, 10 e 15 ou quando quiser trocar).
+async function escolherManobras(titulo = 'Manobras') {
+  const qtd = qtdManobras(nivelMestreBatalha());
+  const ja = new Set(p.caracteristicas.filter(c => c.origem === 'Manobra').map(c => c.nome));
+  const marcadas = await dialogo(titulo, (corpo, ctx) => {
+    const conta = el('p', 'dialogo-dica');
+    const caixas = [];
+    const atualizar = () => {
+      const n = caixas.filter(([cx]) => cx.checked).length;
+      conta.textContent = qtd ? `${n} de ${qtd} manobras (Guerreiro ${nivelMestreBatalha()}). Ao ganhar novas, pode trocar uma.` : `${n} marcadas.`;
+      conta.classList.toggle('manobras-passou', !!qtd && n > qtd);
+    };
+    corpo.append(conta);
+    let fonte = '';
+    for (const m of D5.manobras || []) {
+      if (m.fonte !== fonte) {
+        fonte = m.fonte;
+        corpo.append(el('h3', 'manobra-fonte', fonte));
+        if (!/2024/.test(fonte)) corpo.append(el('p', 'dialogo-dica manobra-desc', 'Só com permissão do Mestre.'));
+      }
+      const l = marcar(`${m.nome}${m.acao ? ' · ' + ROTULO_ACAO[m.acao] : ''}`, ja.has(m.nome));
+      l.caixa.addEventListener('change', atualizar);
+      caixas.push([l.caixa, m]);
+      corpo.append(l, el('p', 'dialogo-dica manobra-desc', m.descricao));
+    }
+    atualizar();
+    ctx.ler = () => caixas.filter(([cx]) => cx.checked).map(([, m]) => m);
+  }, [{ texto: 'Cancelar', valor: null }, { texto: 'Salvar', valor: (ctx) => ctx.ler() }]);
+  if (!marcadas) return;
+  const nomes = new Set(marcadas.map(m => m.nome));
+  const antes = structuredClone(p.caracteristicas);
+  p.caracteristicas = p.caracteristicas.filter(c => c.origem !== 'Manobra' || nomes.has(c.nome));
+  for (const m of marcadas) if (!ja.has(m.nome)) p.caracteristicas.push({ nome: m.nome, origem: 'Manobra', descricao: `${ROTULO_ACAO[m.acao] === 'junto do ataque ou teste' ? '' : ROTULO_ACAO[m.acao] + '. '}${m.descricao}\n\nFonte: ${m.fonte}. Gasta um Dado de Superioridade.` });
+  if (JSON.stringify(antes) === JSON.stringify(p.caracteristicas)) return;
+  salvar(); desenhar();
+}
+// Subir de nível: Mestre de Batalha no 3, 7, 10 e 15 aprende manobras.
+async function escolherManobrasSeGanhou(c, nivelClasse) {
+  if (c.id !== 'guerreiro' || !/mestre de batalha|battle ?master/i.test(c.subclasse)) return;
+  if (qtdManobras(nivelClasse) <= qtdManobras(nivelClasse - 1)) return;
+  await escolherManobras(`Manobras (${qtdManobras(nivelClasse)})`);
 }

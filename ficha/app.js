@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '24';
+const VERSAO_FICHA = '25';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -201,6 +201,23 @@ if (!ler('ficha.contadores1', false)) {
     if (JSON.stringify(x.recursos) !== antes) migrouPocoes = true;
   }
   gravar('ficha.contadores1', true);
+}
+// Uma vez só (v25): Aasimar ganha as três formas da Revelação Celestial (cada uma na Ação Bônus)
+// e os contadores Mãos Curativas e Revelação Celestial.
+if (!ler('ficha.aasimar1', false)) {
+  const esp = DADOS5E.especies.find(e => e.id === 'aasimar');
+  for (const x of personagens) {
+    if (!esp || !x.caracteristicas.some(c => c.nome === 'Revelação Celestial')) continue;
+    const origem = (x.caracteristicas.find(c => c.nome === 'Revelação Celestial') || {}).origem || 'Espécie: Aasimar';
+    for (const t of esp.tracos) {
+      const ja = x.caracteristicas.find(c => c.nome === t.nome);
+      if (!ja && ['Asas Celestiais', 'Radiância Interior', 'Manto Necrótico'].includes(t.nome)) x.caracteristicas.push({ nome: t.nome, origem, descricao: t.descricao });
+      else if (t.nome === 'Mãos Curativas') ja.descricao = t.descricao;
+    }
+    x.recursos = sincronizarContadores(x.recursos, contadoresDaEspecie(x));
+    migrouPocoes = true;
+  }
+  gravar('ficha.aasimar1', true);
 }
 let lixeira = carregarLista(CHAVE_LIXEIRA) || [];
 let p = pandoraNova || personagens.find(x => x.id === ler(CHAVE_ATUAL, '')) || personagens[0];
