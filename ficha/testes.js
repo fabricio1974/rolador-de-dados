@@ -124,6 +124,14 @@ teste('espaços de magia por classe (completo, meio, pacto e multiclasse)', () =
   const ca = (n) => R.espacosDasClasses([{ id: 'guerreiro', nivel: n, subclasse: 'Cavaleiro Arcano' }], D5);
   assert.deepStrictEqual([ca(3), ca(4), ca(7), ca(13), ca(19)], [{ 1: 2 }, { 1: 3 }, { 1: 4, 2: 2 }, { 1: 4, 2: 3, 3: 2 }, { 1: 4, 2: 3, 3: 3, 4: 1 }]);
   assert.strictEqual(R.espacosDasClasses([{ id: 'guerreiro', nivel: 5, subclasse: 'Campeão' }], D5), null);
+  // Contadores automáticos do Guerreiro e das subclasses
+  const cont = (n, sub) => Object.fromEntries(R.contadoresDasClasses([{ id: 'guerreiro', nivel: n, subclasse: sub }], D5).map(k => [k.nome, `${k.max}${k.dado ? 'd' + k.dado : ''}`]));
+  assert.deepStrictEqual(cont(1, ''), { 'Retomar o Fôlego': '2' });
+  assert.deepStrictEqual(cont(7, 'Mestre de Batalha'), { 'Retomar o Fôlego': '3', 'Surto de Ação': '1', 'Dados de Superioridade': '5d8' });
+  assert.deepStrictEqual(cont(18, 'Mestre de Batalha'), { 'Retomar o Fôlego': '4', 'Surto de Ação': '2', 'Indomável': '3', 'Dados de Superioridade': '6d12' });
+  assert.strictEqual(cont(11, 'Guerreiro Psiônico')['Dados de Energia Psiônica'], '8d10');
+  const sinc = R.sincronizarContadores([{ ...R.limparRecurso({ nome: 'Surto de Ação', max: 1 }), usados: 1 }], R.contadoresDasClasses([{ id: 'guerreiro', nivel: 17, subclasse: 'Campeão' }], D5));
+  assert.deepStrictEqual(sinc.map(r => `${r.nome} ${r.usados}/${r.max} ${r.reset}`), ['Surto de Ação 1/2 longo', 'Retomar o Fôlego 0/4 longo', 'Indomável 0/3 longo']);
   assert.deepStrictEqual(D5.classes.find(c => c.id === 'guerreiro').subclasses.map(s => s.nome), ['Campeão', 'Mestre de Batalha', 'Cavaleiro Arcano', 'Guerreiro Psiônico']);
   assert.deepStrictEqual(R.aplicarEspacos({ 1: { max: 3, usados: 3 } }, { 1: 4, 2: 2 }), { 1: { max: 4, usados: 3 }, 2: { max: 2, usados: 0 } });
 });

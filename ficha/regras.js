@@ -242,13 +242,43 @@ const ESPACOS_COMPLETO = [
 // Conjuração de uma classe da ficha: a da classe (Mago, Clérigo...) ou a da subclasse
 // (Cavaleiro Arcano: um terço, lista do Mago). null = não conjura.
 const simplesSub = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function subclasseDe(c, d) {
+  const n = simplesSub(c.subclasse);
+  if (!d || !n) return null;
+  return (d.subclasses || []).find(x => x && (simplesSub(x.nome) === n || simplesSub(x.en) === n)) || null;
+}
 function conjuracaoDe(c, d) {
   if (!d) return null;
   if (d.conjuracao) return d.conjuracao;
-  const n = simplesSub(c.subclasse);
-  if (!n) return null;
-  const s = (d.subclasses || []).find(x => x && (simplesSub(x.nome) === n || simplesSub(x.en) === n));
+  const s = subclasseDe(c, d);
   return (s && s.conjuracao) || null;
+}
+// Contadores que a classe e a subclasse dão no nível atual (Surto de Ação, Dados de Superioridade...).
+function contadoresDasClasses(classes, dados) {
+  const lista = [];
+  for (const c of classes) {
+    const d = dados && dados.classes.find(x => x.id === c.id);
+    if (!d) continue;
+    const s = subclasseDe(c, d);
+    for (const k of [...(d.contadores || []), ...((s && s.contadores) || [])]) {
+      const i = Math.min(20, Math.max(1, c.nivel)) - 1;
+      const max = Array.isArray(k.max) ? k.max[i] : k.max;
+      if (!max) continue;
+      lista.push({ nome: k.nome, texto: k.texto, max, dado: Array.isArray(k.dado) ? k.dado[i] : (k.dado || 0), reset: k.reset || 'longo', recCurto: k.recCurto || 0 });
+    }
+  }
+  return lista;
+}
+// Cria os contadores que faltam e atualiza o máximo e o dado dos que já existem (pelo nome).
+// Os gastos continuam (sem passar do novo máximo); nada é apagado.
+function sincronizarContadores(recursos, desejados) {
+  const r = recursos.map(x => ({ ...x }));
+  for (const k of desejados) {
+    const ja = r.find(x => simplesSub(x.nome) === simplesSub(k.nome));
+    if (ja) { ja.max = k.max; if (k.dado) ja.dado = k.dado; ja.usados = Math.min(ja.usados, k.max); }
+    else r.push(limparRecurso({ ...k, gastavel: true, usados: 0 }));
+  }
+  return r;
 }
 function espacosDasClasses(classes, dados) {
   let nivelConj = 0, conjura = false;
@@ -800,7 +830,7 @@ if (typeof module !== 'undefined') {
     modificador, proficiencia, comSinal, modDe, profDe, salvaguarda, pericia, iniciativa, percepcaoPassiva,
     bonusAtaque, exprDano, ataqueMagia, cdMagia, exprMagia, TIPOS_ESPACOS, espacosPorTipo,
     TIPOS_ARMADURA, maxDestreza, classeArmaduraDe, TIPOS_DESLOCAMENTO, deslocamentoDe, metros, lerMetros,
-    conjuracaoDe, restanteRecurso, textoRecurso, descansarRecursos, limparRecurso, CATEGORIAS_ITEM, MAX_SINTONIZADOS, limparItem, sintonizados,
+    conjuracaoDe, subclasseDe, contadoresDasClasses, sincronizarContadores, restanteRecurso, textoRecurso, descansarRecursos, limparRecurso, CATEGORIAS_ITEM, MAX_SINTONIZADOS, limparItem, sintonizados,
     nivelTotal, textoDadosDeVida, classeENivelDe, acharClasse, ESPACOS_COMPLETO, escalarEspaco, espacosDasClasses, aplicarEspacos,
     ganhaAumento, aplicarAumento, escalaTruque, escalarDados, sofrerDano, curar, dadosDeVidaRestantes, descansoLongo,
     mediaDadoVida, ganhoDeNivel, novoPersonagem, limparPersonagem, limparAtaque, limparMagia, exemploPandora, pocoesPandora, itensPandora, DESCRICOES_POCOES, CATALOGO_POCOES, pocaoDoCatalogo, textoPocao, ehBebida, AMPOLAS_GARRAFAO, AMPOLAS_FRASCO, GARRAFOES, NOTAS_ITENS_PANDORA, RECURSO_BRACELETE, CARGAS_BRACELETE, MAGIAS_BRACELETE, limparCargas, lerImportacao,

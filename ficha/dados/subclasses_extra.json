@@ -32,6 +32,12 @@
         },
         {
           "nivel": 3,
+          "nome": "Manobras de Outros Livros",
+          "acao": "",
+          "descricao": "Manobras de outros livros (fora do Livro do Jogador 2024). Use só se o Mestre permitir; contam como manobras normais (gastam um Dado de Superioridade).\n\nCaldeirão de Tasha para Tudo (2020):\n• Preparar (Brace): quando uma criatura que você vê entra no alcance da arma corpo a corpo que você empunha, use a Reação: um ataque contra ela; se acertar, some o dado ao dano.\n• Golpe de Agarrão: logo depois de acertar um ataque corpo a corpo no seu turno, tente agarrar o alvo como Ação Bônus e some o dado ao teste de Força (Atletismo). (Regra de 2014; em 2024 agarrar usa salvaguarda do alvo: combine com o Mestre.)\n• Arremesso Rápido: Ação Bônus para um ataque à distância com arma de Arremesso (pode sacá-la junto); se acertar, some o dado ao dano.\n\nWorld of Warcraft (livro de 2026):\n• Grito de Batalha: Ação Bônus, aliados a até 9 m que ouçam você: até o início do seu próximo turno, cada um soma o dado ao dano do próximo acerto corpo a corpo.\n• Grito Desmoralizante: Ação Bônus, inimigos a até 9 m que ouçam você: até o fim do seu próximo turno, cada um subtrai o dado do dano do próximo acerto corpo a corpo contra alguém que não seja você.\n• Salto Heroico: Ação Bônus, salte até um número de pés igual ao seu valor de Força (≈ Força × 30 cm). Quem estiver a até 1,5 m de onde você cair faz salvaguarda de Força: sofre dano Contundente igual ao dado se falhar, metade se passar.\n• Golpe Mortal: ao acertar, some o dado ao dano; o alvo não pode recuperar Pontos de Vida até o fim do seu próximo turno.\n• Manobra de Proteção: quando você ou uma criatura que você vê a até 1,5 m for atingida por um ataque, use a Reação (empunhando arma corpo a corpo ou Escudo): some o dado à CA do alvo contra esse ataque; se ainda acertar, o alvo tem Resistência ao dano dele.\n\nAs outras manobras do Caldeirão de Tasha (Emboscada, Trocar de Lugar, Presença de Comando, Avaliação Tática) já estão na lista principal, porque o Livro do Jogador 2024 as trouxe de volta."
+        },
+        {
+          "nivel": 3,
           "nome": "Estudante da Guerra",
           "acao": "",
           "descricao": "Você ganha proficiência com um tipo de Ferramentas de Artesão à sua escolha e em uma perícia à sua escolha da lista de perícias do Guerreiro no nível 1."

@@ -186,6 +186,7 @@ async function subirUmNivel() {
   const antes = structuredClone(p);
   const pvAntes = p.pvMax, profAntes = profDe(p), espAntes = JSON.stringify(p.espacos);
   const conjAntes = contagemMagias();
+  const recAntes = new Map(p.recursos.map(r => [r.nome, r]));
   if (alvo.nova) p.classes.push({ id: alvo.id, nome: alvo.nome, nivel: 1, dadoVida: alvo.dadoVida, subclasse: '', gastos: 0 });
   else p.classes[alvo.indice].nivel = nivelClasse;
   const c = alvo.nova ? p.classes[p.classes.length - 1] : p.classes[alvo.indice];
@@ -216,6 +217,13 @@ async function subirUmNivel() {
     linhas.push('Espaços de magia: ' + Object.entries(p.espacos).map(([n, e]) => `${n}º ${e.max}`).join(' · '));
   }
   if (conjDepois.truques !== conjAntes.truques) linhas.push(`Truques: ${conjAntes.truques} → ${conjDepois.truques}`);
+  // Contadores novos ou que mudaram (Dados de Superioridade 4d8 → 5d8...).
+  const rotulo = (r) => `${r.max}${r.dado ? 'd' + r.dado : ''}`;
+  for (const r of p.recursos) {
+    const a = recAntes.get(r.nome);
+    if (!a) linhas.push(`${r.nome}: ${rotulo(r)} (novo contador)`);
+    else if (rotulo(a) !== rotulo(r)) linhas.push(`${r.nome}: ${rotulo(a)} → ${rotulo(r)}`);
+  }
   if (conjDepois.preparadas !== conjAntes.preparadas) linhas.push(`Magias preparadas: ${conjAntes.preparadas} → ${conjDepois.preparadas}`);
   if (alvo.nova) linhas.push('Multiclasse: você ganha só parte das proficiências da classe nova (veja a regra de Multiclasse).');
   await dialogo(`${c.nome} ${nivelClasse}`, (corpo) => {
@@ -435,6 +443,8 @@ function atualizarConjuracao() {
   }
   const novos = espacosPorTipo(p, D5);
   if (novos) p.espacos = aplicarEspacos(p.espacos, novos);
+  // Contadores da classe e da subclasse (Surto de Ação, Dados de Superioridade...).
+  p.recursos = sincronizarContadores(p.recursos, contadoresDasClasses(p.classes, D5));
 }
 
 // ---------- Classes (editar à mão) ----------

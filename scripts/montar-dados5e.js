@@ -33,6 +33,12 @@ dados.talentos.sort((a, b) => ORDEM_TAL.indexOf(a.categoria) - ORDEM_TAL.indexOf
 // Subclasses fora do SRD (resumos próprios): cada classe passa a ter a lista "subclasses".
 const extras = ler('subclasses_extra.json');
 for (const c of dados.classes) c.subclasses = [c.subclasse, ...(extras[c.id] || [])];
+// Contadores automáticos (Surto de Ação, Dados de Superioridade...): por classe e por subclasse.
+const contadores = ler('contadores.json');
+for (const c of dados.classes) {
+  if (contadores.classes[c.id]) c.contadores = contadores.classes[c.id];
+  for (const s of c.subclasses) if (s && contadores.subclasses[s.nome]) s.contadores = contadores.subclasses[s.nome];
+}
 // O SRD tira os nomes próprios das magias; o Livro do Jogador usa ("Melf's Acid Arrow" = "Acid Arrow").
 // O nome original vai em "en2" para a busca achar pelos dois.
 const NOMES_PROPRIOS = { 'Arcane Hand': "Bigby's Hand", 'Instant Summons': "Drawmij's Instant Summons", 'Black Tentacles': "Evard's Black Tentacles",

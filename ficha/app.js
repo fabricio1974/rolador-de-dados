@@ -2,7 +2,7 @@
 // (com o parser do Rolador, ../js/logica.js) e salva tudo no localStorage.
 'use strict';
 
-const VERSAO_FICHA = '22';
+const VERSAO_FICHA = '23';
 
 // ---------- 1. Ajudantes ----------
 const $ = (id) => document.getElementById(id);
@@ -191,6 +191,16 @@ if (!ler('ficha.braceleteMagias2', false)) {
     if (!br.magias) { br.magias = structuredClone(MAGIAS_BRACELETE); migrouPocoes = true; }
   }
   gravar('ficha.braceleteMagias2', true);
+}
+// Uma vez só (v23): fichas que já existiam ganham os contadores da classe e da subclasse
+// (Surto de Ação, Indomável, Dados de Superioridade...). Os que já existem só têm o máximo ajustado.
+if (!ler('ficha.contadores1', false)) {
+  for (const x of personagens) {
+    const antes = JSON.stringify(x.recursos);
+    x.recursos = sincronizarContadores(x.recursos, contadoresDasClasses(x.classes, DADOS5E));
+    if (JSON.stringify(x.recursos) !== antes) migrouPocoes = true;
+  }
+  gravar('ficha.contadores1', true);
 }
 let lixeira = carregarLista(CHAVE_LIXEIRA) || [];
 let p = pandoraNova || personagens.find(x => x.id === ler(CHAVE_ATUAL, '')) || personagens[0];
