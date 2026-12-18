@@ -458,6 +458,7 @@ function repararCaracteristicas(x) {
   }
   if (mudou) x.caracteristicas = nova;
   if (typeof repararDescricoes === 'function' && repararDescricoes(x)) mudou = true;
+  if (repararAasimar(x, D5)) mudou = true;    // formas da Revelação Celestial (fichas feitas à mão também)
   return mudou;
 }
 

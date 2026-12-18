@@ -358,6 +358,14 @@ teste('Aasimar: contadores da espécie; quantidade de manobras', () => {
   assert.strictEqual(D.manobras.length, 28);
   const a = D.especies.find(e => e.id === 'aasimar').tracos.map(t => t.nome);
   for (const n of ['Asas Celestiais', 'Radiância Interior', 'Manto Necrótico']) assert.ok(a.includes(n), n);
+  // Ficha feita à mão: só a espécie escrita, sem traços.
+  const m = R.limparPersonagem({ nome: 'Icaro', raca: 'Aasimar', classes: [{ id: 'guerreiro', nome: 'Guerreiro', nivel: 4, dadoVida: 10 }] });
+  assert.strictEqual(R.repararAasimar(m, D), true);
+  assert.deepStrictEqual(m.caracteristicas.map(c => c.nome), ['Revelação Celestial', 'Asas Celestiais', 'Radiância Interior', 'Manto Necrótico']);
+  assert.ok(m.recursos.some(r => r.nome === 'Revelação Celestial'));
+  assert.strictEqual(R.repararAasimar(m, D), false);          // não repete
+  const h = R.limparPersonagem({ nome: 'H', raca: 'Humano' });
+  assert.strictEqual(R.repararAasimar(h, D), false);
 });
 
 console.log(`\n${passaram} passaram, ${falharam} falharam.`);

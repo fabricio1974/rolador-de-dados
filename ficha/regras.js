@@ -269,12 +269,33 @@ function contadoresDasClasses(classes, dados) {
   }
   return lista;
 }
-// Contadores da espécie (Aasimar): pelos traços que a ficha tem.
+// Aasimar: pela espécie escrita na ficha ou por algum traço dele (fichas feitas à mão também).
+const ehAasimar = (x) => /aasimar/.test(simplesSub(x.raca)) ||
+  (x.caracteristicas || []).some(c => /aasimar/.test(simplesSub(c.origem)) || ['revelacao celestial', 'celestial revelation'].includes(simplesSub(c.nome)));
+const FORMAS_AASIMAR = ['Asas Celestiais', 'Radiância Interior', 'Manto Necrótico'];
+// Põe na ficha de um Aasimar o que falta da Revelação Celestial (o traço e as três formas,
+// que aparecem na Ação Bônus) e os contadores. Não repete o que já existe. Devolve se mudou.
+function repararAasimar(x, dados) {
+  const esp = dados && dados.especies && dados.especies.find(e => e.id === 'aasimar');
+  if (!esp || !ehAasimar(x)) return false;
+  const antes = JSON.stringify([x.caracteristicas, x.recursos]);
+  const tem = (n) => x.caracteristicas.some(c => simplesSub(c.nome) === simplesSub(n));
+  const origem = 'Espécie: Aasimar';
+  const faltaFormas = !FORMAS_AASIMAR.some(tem);
+  for (const t of esp.tracos) {
+    if (t.nome === 'Revelação Celestial' ? !tem(t.nome) : FORMAS_AASIMAR.includes(t.nome) && faltaFormas) x.caracteristicas.push({ nome: t.nome, origem, descricao: t.descricao });
+    if (t.nome === 'Mãos Curativas') { const m = x.caracteristicas.find(c => simplesSub(c.nome) === 'maos curativas' && /Usar Magia/.test(c.descricao)); if (m) m.descricao = t.descricao; }
+  }
+  x.recursos = sincronizarContadores(x.recursos, contadoresDaEspecie(x));
+  return JSON.stringify([x.caracteristicas, x.recursos]) !== antes;
+}
+// Contadores da espécie (Aasimar).
 function contadoresDaEspecie(x) {
-  const tem = (n) => (x.caracteristicas || []).some(c => c.nome === n);
+  const tem = (n) => (x.caracteristicas || []).some(c => simplesSub(c.nome) === simplesSub(n));
   const lista = [];
-  if (tem('Mãos Curativas')) lista.push({ nome: 'Mãos Curativas', texto: 'Mãos Curativas', max: 1, dado: 0, reset: 'longo', recCurto: 0 });
-  if (tem('Revelação Celestial') && x.nivel >= 3) lista.push({ nome: 'Revelação Celestial', texto: 'Revelação Celestial', max: 1, dado: 0, reset: 'longo', recCurto: 0 });
+  if (!ehAasimar(x)) return lista;
+  if (tem('Mãos Curativas') || /aasimar/.test(simplesSub(x.raca))) lista.push({ nome: 'Mãos Curativas', texto: 'Mãos Curativas', max: 1, dado: 0, reset: 'longo', recCurto: 0 });
+  if (x.nivel >= 3) lista.push({ nome: 'Revelação Celestial', texto: 'Revelação Celestial', max: 1, dado: 0, reset: 'longo', recCurto: 0 });
   return lista;
 }
 // Todos os contadores automáticos da ficha: classes, subclasses e espécie.
@@ -885,7 +906,7 @@ if (typeof module !== 'undefined') {
     modificador, proficiencia, comSinal, modDe, profDe, salvaguarda, pericia, iniciativa, percepcaoPassiva,
     bonusAtaque, exprDano, ataqueMagia, cdMagia, exprMagia, TIPOS_ESPACOS, espacosPorTipo,
     TIPOS_ARMADURA, maxDestreza, classeArmaduraDe, TIPOS_DESLOCAMENTO, deslocamentoDe, metros, lerMetros,
-    fotoDoNivel, guardarFoto, fotoAnterior, voltarParaFoto, conjuracaoDe, subclasseDe, contadoresDasClasses, contadoresDaEspecie, contadoresDe, qtdManobras, sincronizarContadores, restanteRecurso, textoRecurso, descansarRecursos, limparRecurso, CATEGORIAS_ITEM, MAX_SINTONIZADOS, limparItem, sintonizados,
+    fotoDoNivel, guardarFoto, fotoAnterior, voltarParaFoto, conjuracaoDe, subclasseDe, contadoresDasClasses, ehAasimar, repararAasimar, contadoresDaEspecie, contadoresDe, qtdManobras, sincronizarContadores, restanteRecurso, textoRecurso, descansarRecursos, limparRecurso, CATEGORIAS_ITEM, MAX_SINTONIZADOS, limparItem, sintonizados,
     nivelTotal, textoDadosDeVida, classeENivelDe, acharClasse, ESPACOS_COMPLETO, escalarEspaco, espacosDasClasses, aplicarEspacos,
     ganhaAumento, aplicarAumento, escalaTruque, escalarDados, sofrerDano, curar, dadosDeVidaRestantes, descansoLongo,
     mediaDadoVida, ganhoDeNivel, novoPersonagem, limparPersonagem, limparAtaque, limparMagia, exemploPandora, pocoesPandora, itensPandora, DESCRICOES_POCOES, CATALOGO_POCOES, pocaoDoCatalogo, textoPocao, ehBebida, AMPOLAS_GARRAFAO, AMPOLAS_FRASCO, GARRAFOES, NOTAS_ITENS_PANDORA, RECURSO_BRACELETE, CARGAS_BRACELETE, MAGIAS_BRACELETE, limparCargas, lerImportacao,
