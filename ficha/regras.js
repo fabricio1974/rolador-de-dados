@@ -599,6 +599,10 @@ function limparPersonagem(x) {
     },
     moedas, textos,
     roguelike: limparRoguelike(x.roguelike),
+    // Cópias da parte "de nível" da ficha antes de cada subida (para Voltar ao nível anterior).
+    niveisAnteriores: Array.isArray(x.niveisAnteriores) ? x.niveisAnteriores
+      .filter(f => f && typeof f === 'object' && f.ficha && typeof f.ficha === 'object' && Number.isInteger(f.nivel) && f.nivel >= 1 && f.nivel < nivel)
+      .slice(-MAX_NIVEIS_ANTERIORES) : [],
     // Portento (Adivinho): os d20 rolados no descanso longo, cada um usado uma vez.
     portento: Array.isArray(x.portento) ? x.portento.filter(v => v && typeof v === 'object').slice(0, 3)
       .map(v => ({ valor: inteiro(v.valor, 10, 1, 20), usado: v.usado === true })) : [],
@@ -612,6 +616,45 @@ function limparPersonagem(x) {
       origem: texto(c.origem, 60), descricao: texto(c.descricao, 6000).replace(/\bno Portento\b/g, 'nos Presságios'),
     })) : [],
   };
+}
+
+// ---------- Voltar ao nível anterior ----------
+// O que muda ao subir de nível (e volta junto). Inventário, moedas, textos, PV atuais,
+// armadura e ataques ficam como estão.
+const CAMPOS_NIVEL = ['classes', 'nivel', 'pvMax', 'atributos', 'salvaguardas', 'salvaguardasBonus', 'salvaguardaExtra',
+  'pericias', 'periciasBonus', 'iniciativaBonus', 'iniciativaProf', 'iniciativaAtributo', 'deslocamentos',
+  'recursos', 'espacos', 'magias', 'conjuracao', 'ajusteMagias', 'caracteristicas'];
+const MAX_NIVEIS_ANTERIORES = 5;
+function fotoDoNivel(x) {
+  const ficha = {};
+  for (const k of CAMPOS_NIVEL) ficha[k] = JSON.parse(JSON.stringify(x[k] ?? null));
+  return { nivel: x.nivel, ficha };
+}
+// Guarda a foto antes de subir (só as últimas 5, para não encher o aparelho).
+function guardarFoto(x, foto) {
+  x.niveisAnteriores = [...(x.niveisAnteriores || []).filter(f => f.nivel < foto.nivel), foto].slice(-MAX_NIVEIS_ANTERIORES);
+}
+// A foto que serve para voltar um nível (a do nível logo abaixo do atual), ou null.
+function fotoAnterior(x) {
+  const lista = x.niveisAnteriores || [];
+  const f = lista[lista.length - 1];
+  return f && f.nivel === x.nivel - 1 ? f : null;
+}
+// Volta a ficha à foto. O dano sofrido continua (PV atuais caem o que o máximo caiu),
+// e o que foi gasto (espaços, contadores) continua gasto, até o novo máximo.
+function voltarParaFoto(x, foto) {
+  const novo = { ...x, ...JSON.parse(JSON.stringify(foto.ficha)) };
+  novo.pv = Math.max(0, Math.min(novo.pvMax, x.pv - Math.max(0, x.pvMax - novo.pvMax)));
+  for (const [n, e] of Object.entries(novo.espacos || {})) {
+    const atual = x.espacos && x.espacos[n];
+    if (atual) e.usados = Math.min(e.max, atual.usados);
+  }
+  novo.recursos = (novo.recursos || []).map(r => {
+    const atual = (x.recursos || []).find(a => a.nome === r.nome);
+    return atual ? { ...r, usados: Math.min(r.max, atual.usados) } : r;
+  });
+  novo.niveisAnteriores = (x.niveisAnteriores || []).filter(f => f !== foto && f.nivel < foto.nivel);
+  return limparPersonagem(novo);
 }
 
 // Personagem de exemplo (o que aparece na primeira vez): Pandora, Maga (Adivinho) nível 3.
@@ -830,7 +873,7 @@ if (typeof module !== 'undefined') {
     modificador, proficiencia, comSinal, modDe, profDe, salvaguarda, pericia, iniciativa, percepcaoPassiva,
     bonusAtaque, exprDano, ataqueMagia, cdMagia, exprMagia, TIPOS_ESPACOS, espacosPorTipo,
     TIPOS_ARMADURA, maxDestreza, classeArmaduraDe, TIPOS_DESLOCAMENTO, deslocamentoDe, metros, lerMetros,
-    conjuracaoDe, subclasseDe, contadoresDasClasses, sincronizarContadores, restanteRecurso, textoRecurso, descansarRecursos, limparRecurso, CATEGORIAS_ITEM, MAX_SINTONIZADOS, limparItem, sintonizados,
+    fotoDoNivel, guardarFoto, fotoAnterior, voltarParaFoto, conjuracaoDe, subclasseDe, contadoresDasClasses, sincronizarContadores, restanteRecurso, textoRecurso, descansarRecursos, limparRecurso, CATEGORIAS_ITEM, MAX_SINTONIZADOS, limparItem, sintonizados,
     nivelTotal, textoDadosDeVida, classeENivelDe, acharClasse, ESPACOS_COMPLETO, escalarEspaco, espacosDasClasses, aplicarEspacos,
     ganhaAumento, aplicarAumento, escalaTruque, escalarDados, sofrerDano, curar, dadosDeVidaRestantes, descansoLongo,
     mediaDadoVida, ganhoDeNivel, novoPersonagem, limparPersonagem, limparAtaque, limparMagia, exemploPandora, pocoesPandora, itensPandora, DESCRICOES_POCOES, CATALOGO_POCOES, pocaoDoCatalogo, textoPocao, ehBebida, AMPOLAS_GARRAFAO, AMPOLAS_FRASCO, GARRAFOES, NOTAS_ITENS_PANDORA, RECURSO_BRACELETE, CARGAS_BRACELETE, MAGIAS_BRACELETE, limparCargas, lerImportacao,

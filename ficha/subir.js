@@ -187,6 +187,7 @@ async function subirUmNivel() {
   const pvAntes = p.pvMax, profAntes = profDe(p), espAntes = JSON.stringify(p.espacos);
   const conjAntes = contagemMagias();
   const recAntes = new Map(p.recursos.map(r => [r.nome, r]));
+  guardarFoto(p, fotoDoNivel(p));             // para Configurações → Voltar ao nível anterior
   if (alvo.nova) p.classes.push({ id: alvo.id, nome: alvo.nome, nivel: 1, dadoVida: alvo.dadoVida, subclasse: '', gastos: 0 });
   else p.classes[alvo.indice].nivel = nivelClasse;
   const c = alvo.nova ? p.classes[p.classes.length - 1] : p.classes[alvo.indice];
@@ -243,6 +244,91 @@ async function subirUmNivel() {
     const i = personagens.indexOf(p);
     personagens[i] = antes; p = antes; salvar(); desenhar(true);
   });
+}
+
+// ---------- Voltar ao nível anterior (Configurações) ----------
+// Com a foto guardada ao subir: volta exatamente como estava. Sem foto (subiu antes desta
+// versão ou por Editar classes): tira o último nível da classe escolhida pelas regras.
+async function voltarNivelAnterior() {
+  if (p.nivel <= 1) { avisar('Nível 1 é o mínimo.'); return; }
+  const foto = fotoAnterior(p);
+  const antes = structuredClone(p);
+  let resumo;
+  if (foto) {
+    const de = classeENivelDe(p), para = classeENivelDe({ ...p, classes: foto.ficha.classes });
+    const ok = await dialogo('Voltar ao nível anterior?', (corpo) => {
+      corpo.append(el('p', 'dialogo-linha', `${de} → ${para}`),
+        el('p', 'dialogo-dica', 'Volta como estava antes de subir: PV máximos, atributos, talento, características, magias, espaços e contadores. Inventário, moedas, anotações e o dano sofrido continuam.'));
+    }, [{ texto: 'Cancelar', valor: false }, { texto: 'Voltar', valor: true }]);
+    if (!ok) return;
+    const novo = voltarParaFoto(p, foto);
+    personagens[personagens.indexOf(p)] = novo; p = novo;
+    resumo = `${p.nome} voltou ao nível ${p.nivel}`;
+  } else {
+    const r = await voltarNivelSemFoto();
+    if (!r) return;
+    resumo = r;
+  }
+  salvar(); desenhar(true);
+  avisar(resumo, 'Desfazer', () => {
+    personagens[personagens.indexOf(p)] = antes; p = antes; salvar(); desenhar(true);
+  });
+  const subir = await dialogo(resumo, (corpo) => {
+    corpo.append(el('p', 'dialogo-dica', 'Quer subir de nível agora e escolher de novo (PV, aumento de atributo ou talento, subclasse, magias)?'));
+  }, [{ texto: 'Agora não', valor: false }, { texto: 'Subir de nível', valor: true }]);
+  if (subir) await subirDeNivel();
+}
+
+async function voltarNivelSemFoto() {
+  let i = p.classes.length - 1;
+  if (p.classes.length > 1) {
+    const qual = await dialogo('De qual classe tirar o nível?', (corpo, ctx) => {
+      ctx.valor = String(i);
+      corpo.append(radios(p.classes.map((c, k) => [String(k), `${c.nome || 'Classe'} ${c.nivel}`]), ctx.valor, (v) => { ctx.valor = v; }));
+    }, [{ texto: 'Cancelar', valor: null }, { texto: 'Continuar', valor: (ctx) => ctx.valor }]);
+    if (qual === null) return null;
+    i = Number(qual);
+  }
+  const c = p.classes[i];
+  const nivelC = c.nivel;
+  const origens = new Set([`${c.nome} ${nivelC}`, `Talento (${c.nome} ${nivelC})`]);
+  const sairao = p.caracteristicas.filter(x => origens.has(x.origem));
+  const media = Math.floor(c.dadoVida / 2) + 1 + modDe(p, 'con') + pvExtraPorNivel();
+  const perde = await pedirNumero('Voltar ao nível anterior',
+    `${c.nome} ${nivelC} → ${nivelC > 1 ? `${c.nome} ${nivelC - 1}` : 'sem esta classe'}. Esta ficha subiu antes de o app guardar uma cópia, então diga quantos PV máximos ela ganhou nesse nível (a média é ${media}).` +
+    (sairao.length ? ` Saem: ${sairao.map(x => x.nome).join(', ')}.` : '') +
+    ' Aumento de atributo e magias aprendidas nesse nível você desfaz à mão.',
+    { min: 0, max: p.pvMax - 1, valor: Math.max(0, Math.min(media, p.pvMax - 1)), ok: 'Voltar' });
+  if (perde === null || perde === undefined) return null;
+  const desejadosAntes = contadoresDasClasses(p.classes, D5).map(k => simplesSub(k.nome));
+  if (nivelC > 1) c.nivel = nivelC - 1;
+  else p.classes.splice(i, 1);
+  c.gastos = Math.min(c.gastos, c.nivel);
+  p.nivel = nivelTotal(p.classes);
+  p.caracteristicas = p.caracteristicas.filter(x => !origens.has(x.origem));
+  p.pvMax = Math.max(1, p.pvMax - Number(perde));
+  p.pv = Math.max(0, Math.min(p.pvMax, p.pv - Number(perde)));
+  // Contadores que eram desta classe e somem no nível de baixo (Indomável no 9 → 8...).
+  const desejados = contadoresDasClasses(p.classes, D5);
+  const ficam = new Set(desejados.map(k => simplesSub(k.nome)));
+  p.recursos = p.recursos.filter(r => !desejadosAntes.includes(simplesSub(r.nome)) || ficam.has(simplesSub(r.nome)));
+  for (const k of desejados) {
+    const r = p.recursos.find(x => simplesSub(x.nome) === simplesSub(k.nome));
+    if (r) { r.max = k.max; if (k.dado) r.dado = k.dado; r.usados = Math.min(r.usados, r.max); }
+  }
+  atualizarConjuracao();
+  return `${p.nome} voltou ao nível ${p.nivel}`;
+}
+
+function secaoNivelAnterior() {
+  const sec = el('div', 'config-nivel');
+  const foto = fotoAnterior(p);
+  sec.append(el('h3', 'config-tit', 'Nível'),
+    dica(p.nivel <= 1 ? 'Nível 1: não há nível anterior.'
+      : foto ? `Volta ao nível ${p.nivel - 1} exatamente como estava antes de subir, e você pode subir de novo escolhendo outras coisas. Inventário, moedas e anotações não mudam.`
+      : `Volta ao nível ${p.nivel - 1}. Esta ficha subiu antes de o app guardar cópias: ele tira a classe, as características e os PV desse nível; aumento de atributo e magias você confere.`));
+  if (p.nivel > 1) sec.append(linhaBotoes(botaoFolha('Voltar ao nível anterior', '', () => { if (salvarAoFechar) salvarAoFechar(); fecharFolha(() => voltarNivelAnterior()); })));
+  return sec;
 }
 
 function dialogoPV(dado) {

@@ -318,5 +318,34 @@ teste('modo roguelike: desligado por padrão, limpa dados e recarrega no descans
   assert.strictEqual(lp.roguelike.marcas[0].nome, 'Ombro rígido');
 });
 
+teste('voltar ao nível anterior: foto guardada ao subir', () => {
+  const x = R.limparPersonagem({ nome: 'G', classes: [{ id: 'guerreiro', nome: 'Guerreiro', nivel: 4, dadoVida: 10 }], pvMax: 40, pv: 40,
+    atributos: { for: 16 }, recursos: [{ nome: 'Retomar o Fôlego', max: 3, usados: 0, reset: 'longo' }], moedas: { po: 10 } });
+  R.guardarFoto(x, R.fotoDoNivel(x));
+  // Sobe: nível 5, +8 PV, Força 18, característica nova, contador maior.
+  x.classes[0].nivel = 5; x.nivel = 5; x.pvMax = 48; x.pv = 48; x.atributos.for = 18;
+  x.caracteristicas.push({ nome: 'Ataque Extra', origem: 'Guerreiro 5', descricao: '' });
+  x.recursos[0].max = 4;
+  // Depois de subir: gastou 2, levou 10 de dano, ganhou ouro.
+  x.recursos[0].usados = 4; x.pv = 38; x.moedas.po = 50;
+  const y = R.limparPersonagem(JSON.parse(JSON.stringify(x)));   // salvar/carregar
+  assert.strictEqual(R.fotoAnterior(y).nivel, 4);
+  const v = R.voltarParaFoto(y, R.fotoAnterior(y));
+  assert.strictEqual(v.nivel, 4);
+  assert.strictEqual(v.classes[0].nivel, 4);
+  assert.strictEqual(v.pvMax, 40);
+  assert.strictEqual(v.pv, 30);                 // o dano continua
+  assert.strictEqual(v.atributos.for, 16);
+  assert.ok(!v.caracteristicas.some(c => c.nome === 'Ataque Extra'));
+  assert.strictEqual(v.recursos[0].max, 3);
+  assert.strictEqual(v.recursos[0].usados, 3);  // gasto continua, até o máximo
+  assert.strictEqual(v.moedas.po, 50);          // inventário e moedas não voltam
+  assert.strictEqual(v.niveisAnteriores.length, 0);
+  assert.strictEqual(R.fotoAnterior(v), null);
+  // Foto velha (nível não bate) não serve.
+  const z = R.limparPersonagem({ ...JSON.parse(JSON.stringify(x)), classes: [{ id: 'guerreiro', nome: 'Guerreiro', nivel: 7, dadoVida: 10 }] });
+  assert.strictEqual(R.fotoAnterior(z), null);
+});
+
 console.log(`\n${passaram} passaram, ${falharam} falharam.`);
 if (falharam) process.exit(1);

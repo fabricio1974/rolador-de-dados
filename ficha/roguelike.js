@@ -23,6 +23,7 @@ function folhaConfiguracoes() {
       campo('Nome das bênçãos', nome),
       cic,
       dica('Cicatrizes: marcas permanentes de uma derrota (por exemplo, a regra de derrota do Ato I).'),
+      secaoNivelAnterior(),
       secaoSincronia());
     const aplicar = () => {
       const novo = { ativo: ligado.caixa.checked, nome: nome.value.trim() || 'Bênçãos', cicatrizes: cic.caixa.checked };
